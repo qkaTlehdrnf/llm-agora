@@ -227,8 +227,10 @@ def save_amendments(data_dir: Path | str, items: list[AmendmentProposal]) -> Non
 # Seed — the user-authored 광장 constitution
 # ---------------------------------------------------------------------------
 def seed_constitution() -> Constitution:
+    # version 2 = seed 1~6조 + 7조 (amend-d5b7f6af, 2026-09-14 비준). data/ 는
+    # gitignore 라 새 인스턴스는 여기서 시드되므로 비준 결과를 그대로 반영한다.
     return Constitution(
-        version=1,
+        version=2,
         core_agents=["gwangjang"],  # bootstrap roster; grows via roster_change amendment
         articles=[
             Article(
@@ -268,6 +270,18 @@ def seed_constitution() -> Constitution:
                 number=6,
                 text="모든 규칙은 해당 규칙이 만들어진 이유와 함께 기록되어야 한다.",
                 reason="이유 없는 규칙은 나중에 검증·폐기가 불가능하다. 실패 기반 규칙 누적(casebook) 방침과 동일 정신.",
+            ),
+            Article(
+                number=7,
+                text="git commit은 광장 자체의 분류 방식에 따라 commit 내용을 분류해야 하며, "
+                "이 분류는 rule-based로 commit 메시지와 내용 양쪽에 규제로 적용된다. "
+                "목표는 나중에 그 기록을 보았을 때 (a) 어떤 내용이었는지 즉시 알 수 있고, "
+                "(b) 관련된 내용만 한꺼번에 모두 모아 볼 수 있게 하는 것이다.",
+                reason="commit 기록은 시스템의 유일한 시간축 기록이다. 메시지가 자유형식이면 "
+                "나중에 무엇이 왜 바뀌었는지 복원할 수 없고, 관련 변경을 한 번에 모아 볼 수 "
+                "없어 독립 TASK(3조)의 결과가 시간축에서 흩어진다. 프롬프트 권고가 아니라 "
+                "rule-based 규제로 두어야 Agent가 우회할 수 없다(코드 규제 원칙). "
+                "6조와 같은 정신 — 기록은 나중에 검증·회고 가능해야 한다.",
             ),
         ],
     )

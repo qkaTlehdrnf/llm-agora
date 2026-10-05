@@ -6,7 +6,12 @@
 > [`src/constitution.py`](./src/constitution.py) 이다. 조문·개정 절차·정족수는
 > 모두 코드에서 검증되며 하위 Agent의 프롬프트로 우회할 수 없다.
 
-`version 1` · 핵심 Agent 로스터(seed): `["gwangjang"]`
+`version 2` · 핵심 Agent 로스터(seed): `["gwangjang"]`
+
+| version | 개정 | 절차 |
+|---|---|---|
+| 1 | 시드(1~6조) | 저자 초안 |
+| 2 | 7조 추가 (commit 기록 규제) | `amend-d5b7f6af` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-09-14 |
 
 ---
 
@@ -54,6 +59,21 @@
 **이유**: 이유 없는 규칙은 나중에 검증·폐기가 불가능하다. 실패 기반 규칙 누적
 (casebook) 방침과 동일 정신. — 코드는 이유 없는 조항/발의를 거부한다.
 
+### 7조 — commit 기록의 규제
+> git commit은 광장 **자체의 분류 방식** 에 따라 commit 내용을 분류해야 하며, 이
+> 분류는 **rule-based** 로 commit 메시지와 내용 양쪽에 규제로 적용된다. 목표는
+> 나중에 그 기록을 보았을 때 (a) **어떤 내용이었는지 즉시 알 수 있고**, (b) **관련된
+> 내용만 한꺼번에 모두 모아 볼 수 있게** 하는 것이다.
+
+**이유**: commit 기록은 시스템의 유일한 시간축 기록이다. 메시지가 자유형식이면
+나중에 무엇이 왜 바뀌었는지 복원할 수 없고, 관련 변경을 한 번에 모아 볼 수 없어
+독립 TASK(3조)의 결과가 시간축에서 흩어진다. 프롬프트 권고가 아니라 rule-based
+규제로 두어야 Agent가 우회할 수 없다(코드 규제 원칙). 6조와 같은 정신 — 기록은
+나중에 검증·회고 가능해야 한다.
+
+> ⚠️ 집행 코드 **미구현**. 조문만 비준된 상태(`version 2`)이며, 분류 규칙(카테고리
+> 체계)·메시지 형식 검증·"관련 내용 모아보기" 조회는 후속 구현 대상이다.
+
 ---
 
 ## 개정 절차 (Amendment process)
@@ -90,6 +110,7 @@
 | 4조 (orchestration) | `_method_delegate` + `Router`(위임 순환 가드) | `delegate` | 비핵심 위임 차단·순환 차단 ✅ |
 | 5조 (발의·1/2) | `required_core_votes(add, n)` = ⌈n/2⌉ + endorsement/vote 분리 | `propose_amendment` / `endorse_amendment` | 누구나 발의·1/2 비준 ✅ |
 | 6조 (이유 기록) | `Article.reason` 필수 필드 + `check_amendment_legal` + 로그 `rationale` | 전 메서드 | 이유 없는 조항 차단 ✅ |
+| 7조 (commit 규제) | — (미구현: rule-based 분류기 + commit 메시지 검증 + 관련 변경 조회) | — | ❌ 후속 |
 
 > 참고 — 두 종류의 "cycle": 3조의 blocks-DAG 위상 사이클은 `validator.py`가,
 > 4조 위임 체인의 호출 순환은 `router.py`가 각각 검출한다.

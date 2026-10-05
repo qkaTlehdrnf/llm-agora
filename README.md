@@ -64,6 +64,7 @@ Worker는 직접 프로젝트/태스크를 수정할 수 없고(반드시 광장
 | 4조 | 핵심 Agent가 하위 Agent **Orchestration** | `delegate` (+ 위임 순환 가드) |
 | 5조 | **누구나 발의** → 결재 상향 → 핵심 **1/2** 로 **추가** | `propose_amendment`/`endorse_amendment` |
 | 6조 | 모든 규칙은 **이유와 함께 기록** | `Article.reason` 필수 |
+| 7조 | git commit 은 **자체 rule-based 분류** 로 메시지·내용을 규제 — 나중에 무엇이었는지, 관련 변경 전부를 한눈에 | (미구현 — 조문만 비준, v2) |
 
 호출: `get_constitution` · `propose_amendment` · `endorse_amendment` · `delegate`
 ([`CALL_INTERFACE.json`](./CALL_INTERFACE.json)).
