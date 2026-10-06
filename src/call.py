@@ -28,6 +28,10 @@ from .constitution import (
     save_constitution,
     tally,
 )
+from pydantic import ValidationError as PydanticValidationError
+
+from . import gitops
+from . import laws as lawmod
 from .context_filter import filter_project_for_agent, filter_task_for_agent
 from .coordinator import (
     DECISION_APPROVE,
@@ -666,6 +670,129 @@ class GwangjangCLI:
         return _ok({"amendment_id": p.id, "status": p.status,
                     "core_votes": have, "needed": needed,
                     "ratified": ratified})
+
+    # ---- laws (Art.8 — 시행령 → 규칙, 5-commit 심사) ----
+    def _repo_root(self) -> Path | None:
+        d = Path(self.store.data_dir).resolve()
+        if d.parent.name != ".gwangjang":
+            return None  # 레거시 monorepo data/ — git 시계 없음
+        return d.parent.parent
+
+    def _work_commits(self) -> int:
+        root = self._repo_root()
+        if root is None:
+            return 0
+        try:
+            return gitops.count_work_commits(root)
+        except gitops.GitError:
+            return 0
+
+    def _law_view(self, law: "lawmod.Law", work: int) -> dict:
+        state, elapsed = lawmod.review_state(law, work)
+        view = law.model_dump(mode="json")
+        view["review"] = {"state": state, "elapsed_work_commits": elapsed,
+                          "every": lawmod.REVIEW_EVERY, "grace": lawmod.REVIEW_GRACE}
+        return view
+
+    def _method_list_laws(self, params: dict) -> dict:
+        """법은 공개 규칙 — 누구나 열람."""
+        work = self._work_commits()
+        items = lawmod.load_laws(self.store.data_dir)
+        status = params.get("status")
+        return _ok({"work_commits": work, "laws": [
+            self._law_view(x, work) for x in items if not status or x.status == status]})
+
+    def _method_propose_law(self, params: dict) -> dict:
+        agent_id = params.get("agent_id", "anonymous")
+        items = lawmod.load_laws(self.store.data_dir)
+        work = self._work_commits()
+        try:
+            law = lawmod.propose(
+                items, proposer=agent_id, title=params["title"], text=params["text"],
+                reason=params.get("reason", ""), check=params.get("check"),
+                kind=params.get("kind", "normal"), target_law_id=params.get("target_law_id"),
+                replacement=params.get("replacement"), work_commits=work,
+                law_id=params.get("id"),
+            )
+        except (lawmod.LawError, PydanticValidationError, ValueError) as e:
+            return _err("LAW_INVALID", str(e))
+        lawmod.save_laws(self.store.data_dir, items)
+        self.log.append(actor=agent_id, action_type=LogActionType.law_proposed,
+                        target={"type": "law", "id": law.id},
+                        context={"kind": law.kind, "status": law.status, "reason": law.reason})
+        return _ok(self._law_view(law, work))
+
+    def _method_endorse_law(self, params: dict) -> dict:
+        agent_id = params.get("agent_id", "anonymous")
+        items = lawmod.load_laws(self.store.data_dir)
+        c = load_constitution(self.store.data_dir)
+        work = self._work_commits()
+        try:
+            law = lawmod.endorse(items, params["law_id"], agent_id, c.core_agents, work)
+        except lawmod.LawError as e:
+            return _err("LAW_INVALID", str(e))
+        lawmod.save_laws(self.store.data_dir, items)
+        self.log.append(actor=agent_id, action_type=LogActionType.law_endorsed,
+                        target={"type": "law", "id": law.id},
+                        context={"status": law.status})
+        return _ok(self._law_view(law, work))
+
+    def _method_review_law(self, params: dict) -> dict:
+        agent_id = params.get("agent_id", "anonymous")
+        items = lawmod.load_laws(self.store.data_dir)
+        c = load_constitution(self.store.data_dir)
+        work = self._work_commits()
+        law_id = params["law_id"]
+        root = self._repo_root()
+        try:
+            target = next(x for x in items if x.id == law_id)
+        except StopIteration:
+            return _err("NOT_FOUND", f"law not found: {law_id!r}")
+        _state, elapsed = lawmod.review_state(target, work)
+        evidence = None
+        if root is not None and elapsed > 0:
+            recent = gitops.recent_work_commits(root, elapsed)
+            evidence = lawmod.compliance(target, [(x.message, x.paths) for x in recent])
+        try:
+            law, applied = lawmod.review(
+                items, law_id, agent_id=agent_id, decision=params["decision"],
+                reason=params.get("reason", ""), core_agents=c.core_agents,
+                work_commits=work, compliance=evidence,
+            )
+        except lawmod.LawError as e:
+            return _err("LAW_INVALID", str(e))
+        lawmod.save_laws(self.store.data_dir, items)
+        self.log.append(actor=agent_id, action_type=LogActionType.law_reviewed,
+                        target={"type": "law", "id": law.id},
+                        context={"decision": params["decision"], "applied": applied,
+                                 "status": law.status, "compliance": evidence})
+        return _ok({"applied": applied, "compliance": evidence,
+                    "law": self._law_view(law, work)})
+
+    # ---- 광장 런타임 commit (8조 (2) — Local LLM Agent 의 작업 경로) ----
+    def _method_commit_work(self, params: dict) -> dict:
+        """Local LLM Agent 는 git 을 직접 쓰지 않고 이 메서드로 commit 한다.
+
+        이 경로의 commit 에만 규칙이 rule-based 로 강제된다 (hook 이 runtime nonce 확인).
+        """
+        agent_id = params.get("agent_id", "anonymous")
+        root = self._repo_root()
+        if root is None or gitops.repo_toplevel(root) != root:
+            return _err("NO_REPO", "광장이 소유한 git 저장소가 아닙니다 (gwangjang init).")
+        paths = [str(x) for x in params.get("paths") or []]
+        bad = [x for x in paths if Path(x).is_absolute() or ".." in Path(x).parts]
+        if bad:
+            return _err("INVALID_INPUT", f"paths 는 저장소 기준 상대 경로여야 합니다: {bad}")
+        res = gitops.commit_work(root, agent_id, params["message"], paths)
+        self.log.append(
+            actor=agent_id,
+            action_type=LogActionType.work_committed if res.committed else LogActionType.work_rejected,
+            target={"type": "commit", "id": res.sha or "-"},
+            context={"paths": paths[:20], "output": res.output[-2000:]},
+        )
+        if not res.committed:
+            return _err("COMMIT_REJECTED", res.output or "commit 실패")
+        return _ok({"sha": res.sha, "warnings": res.output})
 
     # ---- delegation (Art.4 — core agent orchestrates a sub-agent) ----
     def _method_delegate(self, params: dict) -> dict:

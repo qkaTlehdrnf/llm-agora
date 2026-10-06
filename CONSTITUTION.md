@@ -6,12 +6,15 @@
 > [`src/constitution.py`](./src/constitution.py) 이다. 조문·개정 절차·정족수는
 > 모두 코드에서 검증되며 하위 Agent의 프롬프트로 우회할 수 없다.
 
-`version 2` · 핵심 Agent 로스터(seed): `["gwangjang"]`
+`version 5` · 핵심 Agent 로스터(seed): `["gwangjang"]`
 
 | version | 개정 | 절차 |
 |---|---|---|
 | 1 | 시드(1~6조) | 저자 초안 |
 | 2 | 7조 추가 (commit 기록 규제) | `amend-d5b7f6af` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-09-14 |
+| 3 | 8조 추가 (법의 단계: 시행령 → 규칙, 5-commit 심사) | `amend-cdea7eab` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-10-06 |
+| 4 | 9조 추가 (최소주의) | `amend-88e70f16` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-10-06 |
+| 5 | 8조 개정 — 법은 기본적으로 Local LLM 용, 규칙 강제는 광장 런타임 경로만, 분류·법 변동 표시는 모두에게 | `amend-d4366291` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-10-07 |
 
 ---
 
@@ -71,8 +74,41 @@
 규제로 두어야 Agent가 우회할 수 없다(코드 규제 원칙). 6조와 같은 정신 — 기록은
 나중에 검증·회고 가능해야 한다.
 
-> ⚠️ 집행 코드 **미구현**. 조문만 비준된 상태(`version 2`)이며, 분류 규칙(카테고리
-> 체계)·메시지 형식 검증·"관련 내용 모아보기" 조회는 후속 구현 대상이다.
+**집행 (P1, `src/commit_policy.py` + `.gwangjang/hooks/commit-msg`)**: 첫 줄은
+`<category>(<project>[/<task>]): <요약>`. 범주는 `config.json` 의 `commit_policy.categories`.
+R1 형식 · R2 범주 · R3 등록 프로젝트(또는 `repo`) · R4 등록 태스크 · R5 `gwangjang`
+범주/scope 는 광장 상태 커밋 전용 · **R6 내용 규제** — 프로젝트 scope 커밋은 그 프로젝트
+`path` 밖 파일을 담을 수 없다 · R7 첫 줄 길이. (b) 모아보기 = `gwangjang log --project/--task/--category`.
+로컬 hook 은 `--no-verify` 로 우회 가능하므로, 우회 불가 강제는 원격 branch protection 이 맡는다.
+
+### 8조 — 법의 단계: 시행령과 규칙
+> 헌법 아래의 법은 시행령과 규칙 두 단계로 나뉜다. (1) 모든 법은 시행령으로 시작한다. 시행령은 반드시 지켜야 하는 관문이 아니라 '이런 방향으로 가면 좋겠다'는 권고이며, 어겨도 commit은 막히지 않고 경고와 준수 기록만 남는다. (2) 규칙은 반드시 지켜야 한다. 광장의 법은 기본적으로 광장 런타임을 통해 일하는 Local LLM Agent를 위한 것이며, 이들의 commit은 rule-based 관문이 헌법과 규칙의 준수 여부를 항상 검사한다. Claude Code·Codex처럼 git을 직접 쓰는 Agentic 코딩 도구에게는 규칙을 rule-based로 강제하지 않는다. 다만 누가 만든 commit이든 7조의 분류와 법 변동 여부 표시는 반드시 갖춰야 하며, 갖추지 않은 commit은 받지 않는다. (3) 시행령은 시행(또는 직전 심사) 뒤 commit 5번마다 심사를 받아 폐기·규칙 승격·유지 중 하나로 결정된다. 심사가 결정되지 않으면 이후 5번의 commit 동안 경고하고, 그 뒤에는 결정될 때까지 Local LLM Agent의 commit을 받지 않는다. 규칙으로 승격하려면 rule-based로 검사할 수 있어야 한다. (4) 규칙을 폐지하거나 개정하려면 Agent의 협의를 거쳐, 그 규칙을 폐지(개정)한다는 조건을 단 시행령을 시행한다. 이 시행령도 commit 5번 뒤 심사에서 승격되면 대상 규칙이 폐지(개정)된다.
+
+**이유**: 처음부터 강제 규칙으로 만들면 검증되지 않은 규칙이 작업을 막고, 권고로만 두면 아무것도 쌓이지 않는다. 시행령으로 먼저 시험해 실제 commit에서 지켜졌는지 근거를 모은 뒤 승격·폐기를 정하면 규칙이 경험으로 검증된다(실패 기반 규칙 누적과 같은 정신). 심사를 강제하지 않으면 시행령이 방치되어 쌓이므로 유예 뒤 차단한다. 규칙 폐지·개정도 같은 시험 기간과 협의를 거치게 해, 한 Agent의 판단만으로 규칙이 사라지는 것을 막는다. 규칙 강제를 Local LLM으로 한정하는 이유: 작은 Local LLM은 프롬프트로 받은 규칙을 잊거나 우회하기 쉬워 코드 강제가 필요하지만, Agentic 코딩 도구는 스스로 판단·검증하므로 rule-based 관문이 작업을 막기만 한다. 그래도 commit 기록의 분류와 법 변동 표시는 누가 commit하든 나중의 회고와 모아보기(7조)에 빠질 수 없어 모두에게 강제한다.
+
+**집행 (`src/laws.py`, 데이터 `.gwangjang/data/laws.json`)**:
+
+| 상태 | 뜻 | commit 관문 |
+|---|---|---|
+| `decree` 시행령 | 권고 | 어겨도 통과, 경고만. 심사 때 준수율(최근 commit 중 지킨 수)이 근거로 붙는다 |
+| `rule` 규칙 | 강제 (**광장 런타임 경로 = Local LLM** 만) | 런타임 commit(`commit_work`)의 위반 거부. 직접 git commit(Claude Code·Codex·사람)에는 참고 경고만 |
+| `proposed` | 규칙 폐지·개정 시행령의 협의 대기 | 핵심 Agent ⌈1/2⌉ 동의(`endorse_law`) 시 시행령으로 시행 |
+| `abolished` / `executed` | 폐기됨 / 폐지·개정을 집행하고 소멸 | — |
+
+- 시계 = **작업 commit**(광장 명의가 아닌 commit) 수. 시행·심사 시점을 `baseline` 으로 기록.
+- **모두에게 강제**: 7조 분류(R1~R7) + **R8 법 변동 표시** — 모든 commit 마지막 줄에 `Gwangjang-Law: none` 또는 관련 법/개정 id. 법 파일이 바뀌었는데 `none` 이거나 없는 id 면 거부.
+- 경과 5 → 심사 대기(경고) · 경과 10 → Local LLM(런타임) commit 차단. 결정은 핵심 Agent 과반(`review_law`: `abolish`/`promote`/`keep`, 이유 필수).
+- 승격 조건: 선언형 `check`(`message_regex`·`message_forbid_regex`·`path_forbid`·`max_files`·`require_trailer`)가 있어야 한다 — 임의 코드 실행은 허용하지 않는다.
+- 경로 판별: 광장 런타임(`gwangjang call commit_work`)은 1회용 runtime nonce 로 hook 이 확인하고, 원격(pre-push·CI)에서는 `Gwangjang-Path: runtime` trailer 로 판단한다.
+- 분류·법 변동 표시를 어떤 Agent든 지키게 하는 장치: `AGENTS.md`/`CLAUDE.md`/`GEMINI.md` 지침, Claude Code SessionStart 안내(차단 없음), git hook(아무 `gwangjang` 명령이 자동 연결), pre-push·CI. 자세한 층위는 `src/agent_bootstrap.py`.
+
+### 9조 — 최소주의
+> 헌법과 법(시행령·규칙)은 항상 최소한으로 관리하는 것을 지향한다.
+
+**이유**: 법이 늘수록 모든 Agent가 알아야 할 컨텍스트가 커져 3조(최소 PROMPT)와 충돌하고, 서로 어긋나는 규칙이 생길 여지도 커진다. 법이 적을수록 지키기 쉽고 검증하기 쉽다.
+
+**집행**: 코드로 강제하지 않는다(판단의 문제). 대신 8조 심사가 그 수단이다 — 근거(준수율)가
+약한 시행령은 폐기하고, 같은 목적의 법은 새로 만들지 않고 개정한다.
 
 ---
 
@@ -107,10 +143,12 @@
 | 1조 (불변) | `constitution.py` `Constitution` 검증자 + `check_amendment_legal` | `propose_amendment` | 1조 개정 시도 차단 ✅ |
 | 2조 (교체 2/3) | `required_core_votes("replace", n)` = ⌈2n/3⌉ | `endorse_amendment` | n=3→2표에서 비준 ✅ |
 | 3조 (독립·최소) | `context_filter`(need-to-know) + `link_inference`(`overlaps_with`, blocks-DAG) | `get_context` | 격리·겹침·의존 사이클 집행 ✅ |
-| 4조 (orchestration) | `_method_delegate` + `Router`(위임 순환 가드) | `delegate` | 비핵심 위임 차단·순환 차단 ✅ |
+| 4조 (orchestration) | `_method_delegate` + `Router`(위임 순환 가드) | `delegate` | 비핵심 위임 차단 ✅ · 순환 가드는 Agent별 그래프라 A→B→A 미검출, CLI 1회성 프로세스에선 상태 소멸 ⚠️ (P4) |
 | 5조 (발의·1/2) | `required_core_votes(add, n)` = ⌈n/2⌉ + endorsement/vote 분리 | `propose_amendment` / `endorse_amendment` | 누구나 발의·1/2 비준 ✅ |
 | 6조 (이유 기록) | `Article.reason` 필수 필드 + `check_amendment_legal` + 로그 `rationale` | 전 메서드 | 이유 없는 조항 차단 ✅ |
-| 7조 (commit 규제) | — (미구현: rule-based 분류기 + commit 메시지 검증 + 관련 변경 조회) | — | ❌ 후속 |
+| 7조 (commit 규제) | `commit_policy.check_commit` (R1~R7) + `check_law_declaration` (R8) + commit-msg/pre-commit hook + `gitops.commit_state` | `gwangjang log [--law]` | 메시지·내용 규제·법 변동 표시·모아보기 ✅ · pre-push·CI 재검증 ✅ |
+| 8조 (시행령→규칙) | `laws.py` (`propose`/`endorse`/`review`/`evaluate_commit`) + 런타임 경로 `gitops.commit_work` + commit-msg·pre-push hook + `gwangjang verify` | `propose_law` / `endorse_law` / `review_law` / `list_laws` / `commit_work` | 권고·강제 구분, Local LLM 만 규칙 강제, 5-commit 심사, 유예 뒤 차단 ✅ |
+| 9조 (최소주의) | — (8조 심사로 실현) | — | 코드 강제 없음 (의도) |
 
 > 참고 — 두 종류의 "cycle": 3조의 blocks-DAG 위상 사이클은 `validator.py`가,
 > 4조 위임 체인의 호출 순환은 `router.py`가 각각 검출한다.

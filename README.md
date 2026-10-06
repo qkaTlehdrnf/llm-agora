@@ -18,6 +18,12 @@
 > **단순 전문 Agent 다수 + Agent당 최소 지식 + 코드 기반 행동 규제
 > → 창발적으로(emergent) 거대 시스템을 구동한다.**
 
+**누구를 위한 규칙인가**: 광장의 법은 기본적으로 광장 런타임을 통해 일하는
+**Local LLM Agent** 를 위한 것입니다. 작은 Local LLM 은 프롬프트로 받은 규칙을 잊거나
+우회하기 쉬워 코드 강제가 필요합니다. Claude Code·Codex 같은 **Agentic 코딩 도구**에게는
+규칙을 rule-based 로 강제하지 않습니다 — 다만 누가 commit 하든 **commit 분류(7조)와
+법 변동 표시(R8)** 는 반드시 강제합니다 (헌법 8조 (2)).
+
 핵심 통찰(key insight): **전체 지식 없이도 개발 성공이 가능하다.** 그 조건은
 "Agent당 최소 컨텍스트"와 "코드 기반 행동 규제"의 조합입니다.
 
@@ -64,9 +70,12 @@ Worker는 직접 프로젝트/태스크를 수정할 수 없고(반드시 광장
 | 4조 | 핵심 Agent가 하위 Agent **Orchestration** | `delegate` (+ 위임 순환 가드) |
 | 5조 | **누구나 발의** → 결재 상향 → 핵심 **1/2** 로 **추가** | `propose_amendment`/`endorse_amendment` |
 | 6조 | 모든 규칙은 **이유와 함께 기록** | `Article.reason` 필수 |
-| 7조 | git commit 은 **자체 rule-based 분류** 로 메시지·내용을 규제 — 나중에 무엇이었는지, 관련 변경 전부를 한눈에 | (미구현 — 조문만 비준, v2) |
+| 7조 | git commit 은 **자체 rule-based 분류** 로 메시지·내용을 규제 — 나중에 무엇이었는지, 관련 변경 전부를 한눈에 | commit-msg hook (`commit_policy`) + `gwangjang log` |
+| 8조 | 모든 법은 **시행령(권고)** 으로 시작 → 작업 commit **5번마다 심사**(폐기·규칙 승격·유지), 미결정 시 5회 유예 뒤 차단. **규칙(강제)** 은 Local LLM(광장 런타임) commit 에만 강제, Agentic 도구엔 참고. 분류·법 변동 표시는 모두에게 강제. 규칙 폐지·개정도 협의 → 시행령 → 5 commit 뒤 심사 | `laws.py` + `commit_work` + hook · `verify` |
+| 9조 | 헌법과 법은 항상 **최소한으로** 관리하는 것을 지향 | (8조 심사로 실현) |
 
-호출: `get_constitution` · `propose_amendment` · `endorse_amendment` · `delegate`
+호출: `get_constitution` · `propose_amendment` · `endorse_amendment` · `delegate` ·
+법(8조) `list_laws` · `propose_law` · `endorse_law` · `review_law` · Local LLM commit `commit_work`
 ([`CALL_INTERFACE.json`](./CALL_INTERFACE.json)).
 
 ---
@@ -177,6 +186,54 @@ gwangjang call '{"method":"onboard","params":{...}}'   # Agent 호출
 설치 후 `gwangjang ...` 콘솔 명령과 `python -m llm_agora.src.cli ...` 는
 동등합니다. 루트 탐지는 현재 폴더에서 상위로 거슬러 올라가며 `.gwangjang/` 를
 찾고, 없으면 패키지에 내장된 `data/` 로 폴백합니다.
+
+### 광장이 저장소를 소유한다 (git 연동)
+
+광장은 다른 저장소 안의 하위 폴더가 아니라 **저장소 하나를 통째로 관리**합니다.
+`.gwangjang/` 은 저장소 루트에만 둘 수 있고(하위 폴더 init 은 거부), 광장 데이터는
+git 으로 추적됩니다 — task 상태 변화도 commit 기록에 남습니다.
+
+```bash
+gwangjang init            # git 저장소가 없으면 git init -b main, 헌법 시드, hook 설치, 광장 첫 커밋
+gwangjang adopt           # 기존 저장소: 폴더를 프로젝트 후보로 찾아 create_project 변경요청 등록
+gwangjang install-hooks   # clone 직후 (core.hooksPath 는 로컬 설정이라 공유되지 않음)
+gwangjang log --project crawler   # 7조 (b): 관련 커밋만 모아 보기
+```
+
+| 장치 | 동작 |
+|---|---|
+| `pre-commit` hook | `.gwangjang/` 직접 커밋 차단 — 광장 커밋(1회용 nonce)만 통과 |
+| `commit-msg` hook | 헌법 7조: `<category>(<project>[/<task>]): <요약>` + 프로젝트 경로 밖 파일 금지(R6) |
+| 상태 자동 커밋 | `gwangjang call` 로 광장 데이터가 바뀌면 `gwangjang` 명의로 `.gwangjang/` 만 커밋 (사용자가 stage 한 파일은 그대로) |
+
+#### commit 경로별로 무엇이 강제되나
+
+| 경로 | 누가 | 7조 분류 + R8 법 변동 표시 | 규칙(8조) | 심사 미결정 차단 |
+|---|---|---|---|---|
+| 광장 런타임 `gwangjang call commit_work` | Local LLM Agent | 강제 | **강제** | **강제** |
+| 직접 `git commit` | Claude Code·Codex·사람 | 강제 | 참고 경고 | 참고 경고 |
+
+모든 commit 의 마지막 줄: `Gwangjang-Law: none` 또는 관련 법/개정 id (`Gwangjang-Law: law-1a2b3c`).
+`gwangjang log --law <id>` 로 그 법과 관련된 commit 을 모아 봅니다.
+
+#### 어떤 Agent든 분류·표시를 지키게 하는 층위
+
+| 층 | 대상 | 장치 |
+|---|---|---|
+| 지침 | 모든 Agent | `AGENTS.md` · `CLAUDE.md` · `GEMINI.md` 에 광장 관리 블록 (init 이 생성) |
+| 세션 안내 | Claude Code | `.claude/settings.json` SessionStart — hook 연결 + 헌법·법·분류법 주입 (**차단 없음**) |
+| git hook | 모든 Agent·사람 | pre-commit · commit-msg · pre-push. clone 후 **아무 `gwangjang` 명령**이나 실행하면 자동 연결 |
+| CI | 원격 | `.github/workflows/gwangjang.yml` → `gwangjang verify` 가 push 된 모든 commit 재검증 |
+
+로컬 hook 은 `--no-verify` 로 우회할 수 있지만, 그렇게 들어온 commit 은 pre-push 와 CI 에서
+다시 걸립니다. **완전한 강제는 CI job 을 branch protection 의 required status check 로
+지정**해야 완성됩니다 (GitHub 저장소 설정 — 코드로 대신할 수 없음):
+
+```bash
+gh api -X PUT repos/<owner>/<repo>/branches/main/protection \
+  -F required_status_checks.strict=true -f 'required_status_checks.contexts[]=verify' \
+  -F enforce_admins=true -F required_pull_request_reviews=null -F restrictions=null
+```
 
 ### Worker onboarding (similarity 추천)
 

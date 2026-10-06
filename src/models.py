@@ -91,6 +91,11 @@ class LogActionType(str, Enum):
     edge_inferred = "edge_inferred"
     edge_confirmed = "edge_confirmed"
     edge_rejected = "edge_rejected"
+    law_proposed = "law_proposed"
+    law_endorsed = "law_endorsed"
+    law_reviewed = "law_reviewed"
+    work_committed = "work_committed"
+    work_rejected = "work_rejected"
 
 
 class EdgeType(str, Enum):
@@ -155,6 +160,8 @@ class Project(BaseModel):
     created_at: str = Field(default_factory=_now_iso)
     completed_at: str | None = None
     completion_criteria: str
+    # 저장소 루트 기준 프로젝트 경로. 7조 R6(내용 규제)이 이 경로 밖 변경을 막는다.
+    path: str | None = None
 
 
 class Task(BaseModel):

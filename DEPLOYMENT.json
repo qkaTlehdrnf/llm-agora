@@ -19,15 +19,20 @@
   "cli_subcommands": {
     "init": {
       "usage": "gwangjang init [path]",
-      "desc": "현재 폴더(또는 지정 path)에 광장 초기화",
+      "desc": "저장소 루트에 광장 초기화. 광장은 저장소 전체를 소유한다 — 다른 저장소의 하위 폴더면 거부.",
+      "steps": [
+        "git 저장소 없으면 git init -b main",
+        "`.gwangjang/` 생성 + 헌법 시드(data/constitution.json)",
+        "hook 설치: core.hooksPath=.gwangjang/hooks (pre-commit, commit-msg)",
+        "`.gitignore` 에 /.gwangjang/runtime/ 추가",
+        "광장 명의(gwangjang) 첫 커밋 — `.gwangjang/` + `.gitignore` 만"
+      ],
       "creates": [
-        ".gwangjang/                — 광장 루트 마커 (git의 .git과 동일 역할)",
-        ".gwangjang/config.json     — 광장 설정",
-        ".gwangjang/data/projects.json",
-        ".gwangjang/data/tasks.json",
-        ".gwangjang/data/requests/",
-        ".gwangjang/data/logs/",
-        ".gwangjang/data/call_graph.json"
+        ".gwangjang/config.json      — 설정 (commit_policy 포함) [추적]",
+        ".gwangjang/data/*.json      — projects/tasks/agents/change_requests/task_edges/constitution [추적]",
+        ".gwangjang/data/log.jsonl   — append-only 로그 [추적]",
+        ".gwangjang/hooks/           — 7조 집행 hook [추적]",
+        ".gwangjang/runtime/         — nonce·세션 상태 [gitignore]"
       ],
       "behavior_if_exists": "기존 .gwangjang/ 발견 시 초기화 중단 + 경고"
     },
@@ -50,7 +55,8 @@
     "call": {
       "usage": "gwangjang call '<JSON>'",
       "desc": "Agent가 광장에 호출 — CALL_INTERFACE.json의 5개 메서드",
-      "equivalent_to": "python -m llm_agora.src.call '<JSON>'"
+      "equivalent_to": "python -m llm_agora.src.call '<JSON>'",
+      "after_call": "광장 소유 저장소면 바뀐 `.gwangjang/` 를 광장 명의로 자동 커밋 (헤더 gwangjang(gwangjang): <method> <target>, trailer Gwangjang-Method/Gwangjang-Actor). 결과는 stderr — stdout JSON 계약 불변."
     },
     "status": {
       "usage": "gwangjang status",
@@ -61,6 +67,39 @@
       "usage": "gwangjang root",
       "desc": "현재 디렉터리에서 광장 루트(.gwangjang/) 경로 출력. 없으면 비제로 exit code.",
       "use_case": "스크립트에서 광장 활성 여부 확인"
+    },
+    "adopt": {
+      "usage": "gwangjang adopt [path]",
+      "desc": "기존 저장소 인수: (필요 시 init) → discover → 프로젝트 후보마다 create_project 변경요청(payload.path 포함) → 광장 상태 커밋. 승인은 review_request 로.",
+      "idempotent": "이미 등록·대기 중인 후보는 건너뜀"
+    },
+    "install-hooks": {
+      "usage": "gwangjang install-hooks",
+      "desc": "clone 직후 hook 재연결. core.hooksPath 는 .git/config(로컬)라 저장소와 함께 전파되지 않는다."
+    },
+    "hook": {
+      "usage": "gwangjang hook {pre-commit|commit-msg} [args]",
+      "desc": "git hook 진입점 (사람이 직접 부르지 않음). hook 셸 스크립트는 PATH 의 gwangjang 우선, 없으면 설치 당시 python 으로 폴백, 둘 다 없으면 실패=커밋 차단(fail-closed)."
+    },
+    "log": {
+      "usage": "gwangjang log [--project P] [--task T] [--category C] [--include-state] [--unclassified] [--json]",
+      "desc": "헌법 7조 (b): 분류 헤더로 관련 커밋만 모아 보기. 기본은 광장 상태 커밋(gwangjang 범주) 제외."
+    },
+    "verify": {
+      "usage": "gwangjang verify [<rev-list args>]",
+      "desc": "commit 범위를 각 commit 부모 시점의 광장 상태(프로젝트·규칙)로 재검증. 보호 경로(.gwangjang/, CI workflow)는 광장 commit(작성자 gwangjang + gwangjang 범주)만 변경 가능. pre-push hook 과 CI 가 사용."
+    },
+    "constitution": {
+      "usage": "gwangjang constitution",
+      "desc": "헌법 조문 출력"
+    },
+    "laws": {
+      "usage": "gwangjang laws",
+      "desc": "8조 — 시행 중 법(규칙/시행령/협의 대기)과 심사 상태"
+    },
+    "agent-hook": {
+      "usage": "gwangjang agent-hook session-start",
+      "desc": "Claude Code SessionStart 진입점 (.claude/settings.json). hook 연결 + 헌법·법·분류법 안내 주입. 차단 없음 — Agentic 도구엔 규칙을 rule-based 로 강제하지 않는다(8조 (2))."
     }
   },
 
@@ -165,5 +204,64 @@
       "광장은 폴더 자동 디스커버리에 집중 — OpenClaw는 채널/메시지 라우팅에 집중",
       "광장은 단일 사용자 로컬 — OpenClaw는 multi-user gateway 지향"
     ]
+  },
+
+  "git_ownership": {
+    "_purpose": "P1 — 광장이 저장소 하나를 통째로 관리하는 모드. 2026-10-06 구현.",
+    "principle": "Worker 는 작업 브랜치에서만, main 병합은 광장만 (P2). P1 은 그 전제인 저장소 소유·hook·7조·상태 커밋.",
+    "gwangjang_commit_auth": "1회용 nonce: 광장이 .gwangjang/runtime/commit_nonce 를 쓰고 같은 값을 env GWANGJANG_COMMIT_NONCE 로 넘긴다. hook 이 hmac.compare_digest 로 대조. 커밋 후 파일 삭제.",
+    "art7_rules": {
+      "R1": "헤더 형식 <category>(<project>[/<task>]): <요약>",
+      "R2": "범주 ∈ config.commit_policy.categories",
+      "R3": "project 등록됨 또는 repo/gwangjang",
+      "R4": "task 등록됨 + project 일치",
+      "R5": "gwangjang 범주/scope 는 광장 커밋 전용",
+      "R6": "내용 규제 — project.path 밖 파일 금지 (.gwangjang/ 제외)",
+      "R7": "헤더 길이 ≤ max_header_len (기본 100)",
+      "exempt": "Merge / Revert / fixup! / squash! / amend!"
+    },
+    "limits": [
+      "로컬 hook 은 --no-verify 로 우회 가능 → 원격 branch protection 필요",
+      "광장 상태 커밋은 merge/rebase/cherry-pick 진행 중이면 보류"
+    ],
+    "roadmap": {
+      "P2": "task start → worktree + gj/<task> 브랜치 + 세션 토큰, submit → review → 광장 병합",
+      "P3": "post-merge hook: 바뀐 경로 ↔ notify_on_change edge 알림",
+      "P4": "상주 데몬/MCP (Router 상태·신원 유지) + Claude Code hook 연동"
+    },
+    "agent_enforcement": {
+      "_purpose": "광장 저장소를 받은 어떤 Agent든 commit 분류(7조)·법 변동 표시(R8)를 지키게 하는 층위 (src/agent_bootstrap.py). 규칙 강제는 Local LLM 런타임 경로만.",
+      "layers": [
+        "지침 파일 AGENTS.md/CLAUDE.md/GEMINI.md",
+        "Claude Code SessionStart 안내 (.claude/settings.json, 차단 없음)",
+        "git hook — 모든 gwangjang 명령이 core.hooksPath 자동 연결",
+        "pre-push + CI .github/workflows/gwangjang.yml — gwangjang verify"
+      ],
+      "protected_paths": [
+        ".gwangjang/",
+        ".github/workflows/gwangjang.yml"
+      ],
+      "limits": [
+        "CI 를 required status check 로 지정하는 것은 저장소 설정(사람/관리자)",
+        "원격 검증은 nonce 대신 작성자·범주(광장 커밋)와 Gwangjang-Path trailer(런타임 커밋)로 판정 — 위조 가능, 최종 방어선은 branch protection"
+      ]
+    },
+    "laws": {
+      "_purpose": "8조 — 시행령→규칙 (src/laws.py, .gwangjang/data/laws.json)",
+      "clock": "작업 commit = HEAD 이력 중 광장 명의가 아닌 commit",
+      "review_every": 5,
+      "grace": 5,
+      "block": "경과 ≥ 10 이면 Local LLM(런타임) commit 차단",
+      "decisions": [
+        "abolish",
+        "promote (check 필수)",
+        "keep"
+      ],
+      "repeal_amend": "kind=repeal/amend 시행령 → 핵심 ⌈1/2⌉ 협의로 시행 → 5 commit 뒤 promote 시 대상 규칙 폐지/개정",
+      "enforcement_by_path": {
+        "runtime (gwangjang call commit_work, Local LLM)": "7조 분류 + R8 + 규칙 강제 + 심사 미결정 차단",
+        "direct git commit (Agentic 도구·사람)": "7조 분류 + R8 강제, 규칙·시행령·심사는 참고 경고"
+      }
+    }
   }
 }

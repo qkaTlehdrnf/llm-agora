@@ -172,6 +172,38 @@
       "on_not_core": {"ok": false, "code": "NOT_CORE_AGENT", "note": "핵심 Agent가 아니면 위임 불가(4조)"},
       "on_circular": {"ok": false, "code": "CIRCULAR", "note": "위임 순환(A→B→…→A) 차단"},
       "side_effects": ["CallGraph에 core→sub 엣지 추가", "LogEntry (delegation)"]
+    },
+    "list_laws": {
+      "desc": "8조 법 목록 + 심사 상태. 법은 공개 규칙이라 누구나 열람.",
+      "params": {"status": "optional: proposed|decree|rule|abolished|executed"},
+      "returns": {"work_commits": "int (광장 명의가 아닌 HEAD 이력 commit 수 — 심사 시계)", "laws": "[<Law + review{state: running|due|overdue|n/a, elapsed_work_commits, every:5, grace:5}>]"}
+    },
+    "propose_law": {
+      "desc": "법 발의 (누구나). kind=normal 은 즉시 시행령(권고)으로 시행. kind=repeal/amend 는 규칙 폐지·개정 시행령 — 핵심 Agent 협의(endorse_law) 전까지 proposed.",
+      "params": {"title": "string", "text": "string", "reason": "string (6조 필수)", "check": "optional {type: message_regex|message_forbid_regex|path_forbid|max_files|require_trailer, value} — 규칙 승격의 전제", "kind": "normal|repeal|amend", "target_law_id": "repeal/amend 대상 규칙 id", "replacement": "amend: {text, check}", "id": "optional"},
+      "returns": "<Law + review>",
+      "on_invalid": {"ok": false, "code": "LAW_INVALID"},
+      "side_effects": ["laws.json 갱신", "LogEntry (law_proposed)", "광장 소유 저장소면 광장 상태 커밋"]
+    },
+    "endorse_law": {
+      "desc": "repeal/amend 시행령 협의 — 핵심 Agent 만. ⌈1/2⌉ 이 되면 시행령으로 시행(baseline=현재 작업 commit 수).",
+      "params": {"law_id": "string"},
+      "returns": "<Law + review>",
+      "on_invalid": {"ok": false, "code": "LAW_INVALID", "note": "비핵심·대기 상태 아님"}
+    },
+    "review_law": {
+      "desc": "시행령 심사 표 — 핵심 Agent 만, 심사 시점(작업 commit 5 경과) 이후만. 핵심 과반이 같은 결정이면 적용: abolish(폐기) / promote(규칙 승격 — check 필수; repeal/amend 는 대상 규칙 폐지·개정) / keep(유지, 시계 재시작).",
+      "params": {"law_id": "string", "decision": "abolish|promote|keep", "reason": "string (6조 필수)"},
+      "returns": {"applied": "bool", "compliance": "{commits, complied} — 시행 이후 작업 commit 의 준수 수 (check 있을 때)", "law": "<Law + review>"},
+      "on_invalid": {"ok": false, "code": "LAW_INVALID", "note": "비핵심 · 심사 시점 전 · check 없는 승격 · 이유 없음"},
+      "side_effects": ["laws.json 갱신", "LogEntry (law_reviewed)"]
+    },
+    "commit_work": {
+      "desc": "Local LLM Agent 의 작업 commit (광장 런타임 경로). 이 경로에만 규칙(8조)이 rule-based 로 강제된다 — 7조 분류·R8 법 변동 표시 + 규칙 + 심사 미결정 차단. 거부되면 stage 를 되돌린다.",
+      "params": {"message": "string — `<category>(<project>[/<task>]): <요약>` + 마지막 줄 `Gwangjang-Law: none|<id>`", "paths": "[저장소 기준 상대 경로]"},
+      "returns": {"sha": "string", "warnings": "시행령 권고·심사 대기 경고"},
+      "on_rejected": {"ok": false, "code": "COMMIT_REJECTED", "note": "hook 출력이 error 에 담김"},
+      "side_effects": ["author=agent_id, committer=gwangjang-runtime, trailer Gwangjang-Path: runtime", "LogEntry (work_committed / work_rejected)"]
     }
   },
 

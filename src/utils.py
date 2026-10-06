@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .commit_policy import default_policy
+
 # 디렉터리 마커. .git 과 동일한 역할.
 MARKER_DIR = ".gwangjang"
 CONFIG_NAME = "config.json"
@@ -97,11 +99,12 @@ def default_config(root: Path | str) -> dict[str, Any]:
     return {
         "version": GWANGJANG_VERSION,
         "created_at": iso_now(),
-        "root_path": str(Path(root).resolve()),
         "llm_backend": "mock",  # mock | vllm | gemini | claude
         "similarity_threshold": 0.3,
         "excluded_paths": list(DEFAULT_EXCLUDED_PATHS),
         "data_path": f"{MARKER_DIR}/{DATA_SUBDIR}",
+        # 헌법 7조 — commit 분류 규칙 (commit_policy.check_commit 가 읽는다).
+        "commit_policy": default_policy(),
     }
 
 
