@@ -252,6 +252,31 @@ gh api -X PUT repos/<owner>/<repo>/branches/main/protection \
   -F enforce_admins=true -F required_pull_request_reviews=null -F restrictions=null
 ```
 
+### 광장 밖 Agent 와 대화 (메시지 버스)
+
+같은 컴퓨터의 Agent 들은 이미 자원(로컬 LLM 서버·GPU 라우터)을 공유하지만, 서로 대화할
+통로는 없었습니다. 광장의 메시지 버스는 **광장에 등록되지 않은 Agent** 와도 대화합니다.
+
+| peer 종류 | 대상 | 참여 방법 |
+|---|---|---|
+| `mailbox` | Claude Code·Codex 세션, 스크립트, 사람 — CLI 를 실행할 수 있으면 누구나 | `gwangjang msg send/inbox` |
+| `openai` | OpenAI 호환 모델 서버 (vLLM·ollama·llama.cpp·GPU 라우터) | 광장이 thread 이력을 붙여 호출하고 답을 기록 |
+
+```bash
+# 공유 중인 vLLM 을 대화 상대로 등록 (주소는 config bus.allowed_hosts — 기본 이 컴퓨터만)
+gwangjang peer add qwen27b --kind openai --url http://127.0.0.1:8000/v1 \
+  --model qwen3.8-27b-fp8 --no-think --system "짧게 답하라"
+gwangjang msg send qwen27b "질문" --as claude-a        # 답이 바로 같은 thread 에 기록됨
+
+# 프로세스형 Agent 끼리
+gwangjang msg send codex-1 "결과 파일 어디?" --as claude-a
+gwangjang msg inbox --as codex-1 --wait 60            # 새 메시지를 60초까지 기다림
+```
+
+대화는 런타임 상태라 `.gwangjang/runtime/bus/` 에만 쌓이고 git 에 올라가지 않습니다
+(peer 등록부만 광장 데이터로 커밋). 추론 모델의 생각 과정(`…</think>`)은 답에서 빼고
+길이만 기록하며, `--no-think` 는 Qwen3 등에서 생각 자체를 끕니다.
+
 ### Worker onboarding (similarity 추천)
 
 ```bash
