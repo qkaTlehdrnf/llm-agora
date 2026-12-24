@@ -85,6 +85,13 @@ def repo_toplevel(path: Path | str) -> Path | None:
     return Path(proc.stdout.strip()).resolve()
 
 
+def superproject_root(path: Path | str) -> Path | None:
+    """`path` 가 submodule 안이면 그 submodule 을 품은 저장소 루트, 아니면 None."""
+    proc = _git(path, "rev-parse", "--show-superproject-working-tree", check=False)
+    out = proc.stdout.strip()
+    return Path(out).resolve() if proc.returncode == 0 and out else None
+
+
 def ensure_repo(path: Path | str) -> tuple[Path, bool]:
     """`path` 를 광장이 소유할 저장소 루트로 확정한다.
 

@@ -447,3 +447,28 @@ def test_claude_session_start_injects_law(env, repo):
     p = gj(env, repo, "agent-hook", "session-start")
     assert p.returncode == 0
     assert "8조" in p.stdout and "9조" in p.stdout and "Gwangjang-Law" in p.stdout
+
+
+def test_legacy_submodule_data_uses_superproject_clock(env, repo, tmp_path):
+    """레거시 data/ (submodule 안) 의 시행령도 바깥 저장소 commit 으로 심사 시점이 온다."""
+    from llm_agora.src.call import GwangjangCLI
+
+    sub_src = tmp_path / "sub_src"
+    sub_src.mkdir()
+    git(env, sub_src, "init", "-q", "-b", "main")
+    ident = ("-c", "user.name=dev", "-c", "user.email=dev@example.com")
+    git(env, sub_src, *ident, "commit", "-q", "--allow-empty", "-m", "sub")
+    git(env, repo, *ident, "-c", "protocol.file.allow=always",
+        "submodule", "add", "-q", str(sub_src), "agora")
+    data = repo / "agora" / "data"
+    data.mkdir()
+
+    cli = GwangjangCLI(data)
+    law = cli.call("propose_law", {"title": "t", "text": "x", "reason": "r"})["result"]
+    review = {"agent_id": "gwangjang", "law_id": law["id"], "decision": "abolish", "reason": "r"}
+    assert cli.call("review_law", review)["code"] == "LAW_INVALID"  # 아직 심사 시점 아님
+    for i in range(5):
+        git(env, repo, *ident, "commit", "-q", "--allow-empty",
+            "-m", f"chore(repo): work {i}\n\nGwangjang-Law: none")
+    assert cli.call("list_laws", {})["result"]["laws"][0]["review"]["state"] == "due"
+    assert cli.call("review_law", review)["result"]["law"]["status"] == "abolished"

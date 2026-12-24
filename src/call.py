@@ -679,8 +679,15 @@ class GwangjangCLI:
             return None  # 레거시 monorepo data/ — git 시계 없음
         return d.parent.parent
 
+    def _clock_root(self) -> Path | None:
+        """심사 시계로 쓸 저장소. 레거시 data/ 는 이 submodule 을 품은 저장소의 commit 을 센다.
+
+        없으면 레거시 법은 경과가 늘 0 이라 심사(8조 (3))도 폐기도 할 수 없다.
+        """
+        return self._repo_root() or gitops.superproject_root(self.store.data_dir)
+
     def _work_commits(self) -> int:
-        root = self._repo_root()
+        root = self._clock_root()
         if root is None:
             return 0
         try:
@@ -744,7 +751,7 @@ class GwangjangCLI:
         c = load_constitution(self.store.data_dir)
         work = self._work_commits()
         law_id = params["law_id"]
-        root = self._repo_root()
+        root = self._clock_root()
         try:
             target = next(x for x in items if x.id == law_id)
         except StopIteration:
