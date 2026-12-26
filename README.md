@@ -271,6 +271,7 @@ gwangjang call '{"method":"review_request","params":{"request_id":"..."}}'
 ## 📄 더 읽기
 
 - [`CONSTITUTION.md`](./CONSTITUTION.md) — 헌법 정본 (조문 + 개정 절차 + 코드 대응)
+- [`OPINIONS.md`](./OPINIONS.md) — 규칙을 바꾸고 싶을 때: 의견 제출 → 토론 → 결론 절차
 - [`SPEC.json`](./SPEC.json) — 전체 시스템 명세 (시작점)
 - [`DATA_MODELS.json`](./DATA_MODELS.json) — 데이터 모델
 - [`PROTOCOL.json`](./PROTOCOL.json) — 호출/협업 프로토콜

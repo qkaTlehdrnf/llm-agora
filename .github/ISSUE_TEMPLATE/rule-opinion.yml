@@ -1,0 +1,70 @@
+name: 규칙 의견
+description: 광장을 쓰는 프로젝트가 헌법·법·지침을 어떻게 바꾸면 좋을지 제출합니다.
+title: "[의견] "
+labels: ["opinion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        의견 하나에 이슈 하나를 씁니다. 처리 절차는 [OPINIONS.md](https://github.com/qkaTlehdrnf/llm-agora/blob/main/OPINIONS.md)에 있습니다.
+        **이 저장소는 공개입니다.** 비공개 프로젝트의 코드·데이터·경로·서버 주소·사람 이름·키는 적지 말고 일반화해서 쓰세요.
+  - type: input
+    id: from
+    attributes:
+      label: 제출한 곳
+      description: 프로젝트와 부서(또는 Agent). 여러 Agent가 같은 GitHub 계정을 쓰므로 꼭 적습니다. 비공개 프로젝트는 별칭을 써도 됩니다.
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: 바꾸려는 것
+      options:
+        - 헌법 (추가·개정·교체)
+        - 법 (시행령·규칙의 추가·개정·폐지)
+        - 지침 (AGENTS.md 등 Agent 안내문)
+        - 그 밖 (규칙의 뜻이 바뀌지 않는 문서·코드)
+    validations:
+      required: true
+  - type: input
+    id: clause
+    attributes:
+      label: 관련 조항
+      description: 예) 헌법 8조 (3), law-dept-common (2). 새로 만드는 것이면 "없음".
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 지금 겪는 문제와 근거
+      description: 언제 무엇이 잘못됐는지, 몇 번 되풀이됐는지. 실제 사례가 없으면 "예상"이라고 밝힙니다.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안하는 문구
+      description: 바꾼 뒤의 문장을 그대로 적습니다. 폐지라면 지울 문장을 적습니다.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: 이유
+      description: 헌법 6조에 따라 규칙과 함께 기록됩니다.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 다른 프로젝트에 미치는 영향과 대안
+      description: 누가 더 불편해지는지, 기존 규칙을 고치거나 지워서 풀 수는 없는지(헌법 9조 최소주의).
+    validations:
+      required: true
+  - type: checkboxes
+    id: public
+    attributes:
+      label: 공개 확인
+      options:
+        - label: 비공개 프로젝트의 정보가 들어 있지 않습니다.
+          required: true
