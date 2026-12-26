@@ -418,6 +418,29 @@ def test_verify_and_pre_push_catch_no_verify_commits(env, repo, tmp_path):
     assert gj(env, repo, "verify", "origin/main").returncode == 0  # 기존 이력은 통과
 
 
+def test_verify_skips_history_before_adoption(env, tmp_path):
+    """기존 저장소를 init 하면, 그 전의 자유 형식 commit 은 verify 대상이 아니다."""
+    r = tmp_path / "old"
+    (r / "app").mkdir(parents=True)
+    git(env, r, "init", "-q", "-b", "main")
+    git(env, r, "config", "user.name", "tester")
+    git(env, r, "config", "user.email", "t@example.com")
+    (r / "app" / "a.py").write_text("a\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "-m", "first free-form commit")
+    (r / "app" / "b.py").write_text("b\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "-m", "second free-form commit")
+    assert gj(env, r, "init").returncode == 0
+    v = gj(env, r, "verify", "HEAD")  # 새 branch 첫 push 때 CI 가 쓰는 범위
+    assert v.returncode == 0, v.stderr
+    (r / "app" / "c.py").write_text("c\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "after adoption, no header")
+    v = gj(env, r, "verify", "HEAD")
+    assert v.returncode != 0 and "R1" in v.stderr and "free-form" not in v.stderr
+
+
 def test_init_writes_agent_bootstrap_and_protects_it(env, repo):
     tracked = set(git(env, repo, "ls-files").stdout.split())
     for f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json",

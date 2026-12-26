@@ -301,6 +301,11 @@ def _verify(root: Path, commits: list) -> list[str]:
         def at(name, default):
             return _read_tree_json(root, parent, f"{rel}/{name}", default) if has_parent else default
         cfg = _read_tree_json(root, parent, f"{MARKER_DIR}/config.json", {}) if has_parent else {}
+        if not cfg:
+            # 부모가 없거나 부모 시점에 `.gwangjang/` 이 없다 = 광장이 저장소를 맡기 전의 commit(adopt 이전 이력).
+            # 그때는 헌법이 없었으므로 검사하지 않는다. 새 branch 를 처음 push 하면 CI 가
+            # `verify HEAD` 로 전체 이력을 보므로, 이 예외가 없으면 기존 저장소는 항상 실패한다.
+            continue
         errs = commit_policy.check_commit(
             c.message,
             policy=cfg.get("commit_policy") or commit_policy.default_policy(),
