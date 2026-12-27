@@ -105,6 +105,12 @@ def default_config(root: Path | str) -> dict[str, Any]:
         "data_path": f"{MARKER_DIR}/{DATA_SUBDIR}",
         # 헌법 7조 — commit 분류 규칙 (commit_policy.check_commit 가 읽는다).
         "commit_policy": default_policy(),
+        # 메시지 버스 (bus.py) — openai peer 로 등록할 수 있는 호스트. 기본은 이 컴퓨터만.
+        "bus": {
+            "allowed_hosts": ["127.0.0.1", "localhost", "::1"],
+            "history": 20,
+            "timeout_sec": 180,
+        },
     }
 
 

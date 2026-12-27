@@ -6,7 +6,8 @@
   "_change_log": [
     {"date": "2026-05-28", "change": "link_inference_system 신설 (similarity_system 확장). edge_types 5종, jury 기반 typed classification, lab_relationship_visualizer 통합. 결정 로그: docs/research_notes/task_linking_methodologies.md"},
     {"date": "2026-06-13", "change": "action_guard_system 신설. Worker Agent 의 runtime 행동(CLI·편집·삭제)을 실행 전/중/후 코드 레이어가 규제. code_regulation 원리의 runtime 확장. 주제(topic)·경로(path) 양쪽 바인딩, 모델 무관 engine + 어댑터(Claude 훅/git hook/CLI). seed: destructive_data_ops·destructive_fs_ops·session_entry_alert. 동기: 프롬프트/메모리 규칙이 LLM 망각으로 무력화된 실사례."},
-    {"date": "2026-10-07", "change": "주 대상 명시: 광장의 법은 기본적으로 광장 런타임을 통해 일하는 Local LLM Agent 를 위한 것. Agentic 코딩 도구(Claude Code·Codex)는 규칙을 rule-based 로 강제하지 않되, 모든 commit 은 7조 분류 + 법 변동 표시(R8)를 강제 (헌법 8조 개정 amend-d4366291). action_guard 의 claude_pretooluse 차단 어댑터는 Agentic 도구에 대해 보류."}
+    {"date": "2026-10-07", "change": "주 대상 명시: 광장의 법은 기본적으로 광장 런타임을 통해 일하는 Local LLM Agent 를 위한 것. Agentic 코딩 도구(Claude Code·Codex)는 규칙을 rule-based 로 강제하지 않되, 모든 commit 은 7조 분류 + 법 변동 표시(R8)를 강제 (헌법 8조 개정 amend-d4366291). action_guard 의 claude_pretooluse 차단 어댑터는 Agentic 도구에 대해 보류."},
+    {"date": "2026-10-18", "change": "message_bus 신설 (src/bus.py, DEPLOYMENT.json message_bus). 광장에 속하지 않은 Agent(mailbox)·OpenAI 호환 모델 서버(openai peer)와 대화. 같은 컴퓨터의 로컬 LLM 서버를 그대로 공유하고 대화 상태는 광장이 보관. language_exchange 를 문서 교환에서 메시지 교환까지 확장."}
   ],
 
   "system_name": "LLM 광장 (LLM Agora)",

@@ -204,6 +204,30 @@
       "returns": {"sha": "string", "warnings": "시행령 권고·심사 대기 경고"},
       "on_rejected": {"ok": false, "code": "COMMIT_REJECTED", "note": "hook 출력이 error 에 담김"},
       "side_effects": ["author=agent_id, committer=gwangjang-runtime, trailer Gwangjang-Path: runtime", "LogEntry (work_committed / work_rejected)"]
+    },
+    "register_peer": {
+      "desc": "광장에 속하지 않은 대화 상대 등록 (누구나). kind=mailbox: CLI 를 실행할 수 있는 프로세스형 Agent(Claude Code·Codex 세션, 스크립트, 사람). kind=openai: OpenAI 호환 모델 서버(vLLM·ollama·llama.cpp·GPU 라우터) — url 은 config bus.allowed_hosts(기본 이 컴퓨터) 안이어야 함.",
+      "params": {"name": "string", "kind": "mailbox|openai", "url": "openai: base URL (…/v1)", "model": "openai", "system_prompt": "optional", "max_tokens": "optional (기본 1024)", "extra_body": "optional — 요청 본문에 합칠 서버 옵션 (예: Qwen3 생각 끄기 {chat_template_kwargs:{enable_thinking:false}})", "description": "optional", "capabilities": "optional"},
+      "returns": "<Peer>",
+      "on_invalid": {"ok": false, "code": "PEER_INVALID", "note": "허용 안 된 호스트·이름 형식"},
+      "side_effects": ["peers.json 갱신 (광장 데이터, 광장 상태 커밋)", "LogEntry (peer_registered)"]
+    },
+    "list_peers": {
+      "desc": "등록된 peer 와 thread 목록",
+      "params": {},
+      "returns": {"peers": "[<Peer>]", "threads": "[string]"}
+    },
+    "send_message": {
+      "desc": "메시지 전송. to 가 openai peer 면 광장이 thread 이력(최근 bus.history 개)을 붙여 모델 서버를 호출하고 답을 같은 thread 에 기록해 함께 반환. to='*' 는 전체 방송. 생각 과정(`…</think>`)은 답에서 제거하고 길이만 meta 에 남김.",
+      "params": {"to": "peer 이름 | 임의 agent id | *", "text": "string", "thread": "optional — 기본 '<보낸쪽>--<받는쪽>' (정렬)"},
+      "returns": {"thread": "string", "sent": "<Message>", "reply": "<Message> (openai peer) — meta: model, latency_sec, prompt/completion_tokens, reasoning_chars, truncated", "note": "미등록 수신자 안내"},
+      "on_peer_down": {"ok": false, "code": "PEER_UNAVAILABLE", "note": "오류 메시지가 thread 에 meta.error 로 남고 이후 이력에서는 제외"},
+      "side_effects": ["runtime/bus/threads/<thread>.jsonl append (flock) — git·log.jsonl 에 남기지 않음"]
+    },
+    "read_messages": {
+      "desc": "받은편지함 — 자기 앞 + 전체 방송, Agent 별 읽은 위치 기억. thread+history=true 면 그 thread 전체 이력.",
+      "params": {"thread": "optional", "history": "optional bool", "all": "optional bool — 읽은 것도", "mark_read": "optional bool (기본 true)"},
+      "returns": {"agent_id": "string", "messages": "[<Message>]"}
     }
   },
 
@@ -224,6 +248,7 @@
   },
 
   "vs_mcp": {
+    "_2026-10-18": "Agent↔Agent 대화는 메시지 버스(send_message/read_messages, 받은편지함 폴링)로 지원한다 — 호출 하나하나는 여전히 1회성 JSON in/out.",
     "removed": ["tool registration", "schema discovery", "streaming", "capability negotiation", "bidirectional communication"],
     "kept": ["JSON input/output", "structured error codes", "method-based routing"],
     "added": ["circular detection 내장", "need-to-know 자동 필터", "append-only 로그 자동화"]

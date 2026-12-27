@@ -74,6 +74,9 @@ Read the law: `gwangjang constitution`, `gwangjang laws`. Do not edit `.gwangjan
 or `{CI_WORKFLOW}`; `--no-verify` only moves the rejection to push/CI.
 Local LLM agents commit with `gwangjang call` → `commit_work`, where binding
 rules (규칙) are enforced.
+Talk to other agents and shared model servers on this machine — even ones not
+registered with 광장: `gwangjang msg send <to> "<text>" --as <you>`,
+`gwangjang msg inbox --as <you> [--wait 60]`, `gwangjang peer list`.
 {END}"""
 
 

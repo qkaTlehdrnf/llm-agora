@@ -6,7 +6,7 @@
 > [`src/constitution.py`](./src/constitution.py) 이다. 조문·개정 절차·정족수는
 > 모두 코드에서 검증되며 하위 Agent의 프롬프트로 우회할 수 없다.
 
-`version 5` · 핵심 Agent 로스터(seed): `["gwangjang"]`
+`version 6` · 핵심 Agent 로스터(seed): `["gwangjang"]`
 
 | version | 개정 | 절차 |
 |---|---|---|
@@ -15,6 +15,7 @@
 | 3 | 8조 추가 (법의 단계: 시행령 → 규칙, 5-commit 심사) | `amend-cdea7eab` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-10-06 |
 | 4 | 9조 추가 (최소주의) | `amend-88e70f16` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-10-06 |
 | 5 | 8조 개정 — 법은 기본적으로 Local LLM 용, 규칙 강제는 광장 런타임 경로만, 분류·법 변동 표시는 모두에게 | `amend-d4366291` — 발의 `wj` → 핵심 `gwangjang` 비준(1/1), 2026-10-07 |
+| 6 | 10조 추가 (부서) | `amend-dept-10` — 발의 `claude-code` → 사용자(광장 저자) 승인 "10조 비준" → 핵심 `gwangjang` 비준(1/1), 2026-12-26 |
 
 ---
 
@@ -110,6 +111,13 @@ R1 형식 · R2 범주 · R3 등록 프로젝트(또는 `repo`) · R4 등록 태
 **집행**: 코드로 강제하지 않는다(판단의 문제). 대신 8조 심사가 그 수단이다 — 근거(준수율)가
 약한 시행령은 폐기하고, 같은 목적의 법은 새로 만들지 않고 개정한다.
 
+### 10조 — 부서
+> 광장은 지속되는 업무를 맡는 부서를 둘 수 있으며, 부서의 역할과 경계는 법(8조)으로 정한다. (1) 하나의 산출물은 한 부서만 고친다. (2) 결과를 만든 부서는 그 결과의 합격을 스스로 판정하지 않는다. (3) 부서의 법은 사용자의 승인을 대신하지 않는다.
+
+**이유**: 역할이 겹치면 같은 파일을 서로 덮어쓰고, 만든 쪽이 스스로 합격을 주면 오류가 남는다. 2026-12-01에는 승인된 PROD 변경 2건의 전제가 별도의 웹 대조에서야 틀린 것으로 드러났다. 부서마다 헌법을 고치지 않도록 원칙만 헌법에 두고 세부는 법에 맡긴다(9조).
+
+**집행**: 코드로 강제하지 않는다. 부서별 역할은 시행령(`law-dept-*`)이며 `list_laws` 로 읽는다.
+
 ---
 
 ## 개정 절차 (Amendment process)
@@ -149,6 +157,7 @@ R1 형식 · R2 범주 · R3 등록 프로젝트(또는 `repo`) · R4 등록 태
 | 7조 (commit 규제) | `commit_policy.check_commit` (R1~R7) + `check_law_declaration` (R8) + commit-msg/pre-commit hook + `gitops.commit_state` | `gwangjang log [--law]` | 메시지·내용 규제·법 변동 표시·모아보기 ✅ · pre-push·CI 재검증 ✅ |
 | 8조 (시행령→규칙) | `laws.py` (`propose`/`endorse`/`review`/`evaluate_commit`) + 런타임 경로 `gitops.commit_work` + commit-msg·pre-push hook + `gwangjang verify` | `propose_law` / `endorse_law` / `review_law` / `list_laws` / `commit_work` | 권고·강제 구분, Local LLM 만 규칙 강제, 5-commit 심사, 유예 뒤 차단 ✅ |
 | 9조 (최소주의) | — (8조 심사로 실현) | — | 코드 강제 없음 (의도) |
+| 10조 (부서) | — (시행령 `law-dept-*`) | `list_laws` | 코드 강제 없음 (권고) |
 
 > 참고 — 두 종류의 "cycle": 3조의 blocks-DAG 위상 사이클은 `validator.py`가,
 > 4조 위임 체인의 호출 순환은 `router.py`가 각각 검출한다.

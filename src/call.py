@@ -30,6 +30,7 @@ from .constitution import (
 )
 from pydantic import ValidationError as PydanticValidationError
 
+from . import bus as busmod
 from . import gitops
 from . import laws as lawmod
 from .context_filter import filter_project_for_agent, filter_task_for_agent
@@ -678,8 +679,15 @@ class GwangjangCLI:
             return None  # 레거시 monorepo data/ — git 시계 없음
         return d.parent.parent
 
+    def _clock_root(self) -> Path | None:
+        """심사 시계로 쓸 저장소. 레거시 data/ 는 이 submodule 을 품은 저장소의 commit 을 센다.
+
+        없으면 레거시 법은 경과가 늘 0 이라 심사(8조 (3))도 폐기도 할 수 없다.
+        """
+        return self._repo_root() or gitops.superproject_root(self.store.data_dir)
+
     def _work_commits(self) -> int:
-        root = self._repo_root()
+        root = self._clock_root()
         if root is None:
             return 0
         try:
@@ -743,7 +751,7 @@ class GwangjangCLI:
         c = load_constitution(self.store.data_dir)
         work = self._work_commits()
         law_id = params["law_id"]
-        root = self._repo_root()
+        root = self._clock_root()
         try:
             target = next(x for x in items if x.id == law_id)
         except StopIteration:
@@ -793,6 +801,99 @@ class GwangjangCLI:
         if not res.committed:
             return _err("COMMIT_REJECTED", res.output or "commit 실패")
         return _ok({"sha": res.sha, "warnings": res.output})
+
+    # ---- message bus — 광장 밖 Agent 와의 대화 (src/bus.py) ----
+    def _bus(self) -> "busmod.Bus":
+        root = self._repo_root()
+        base = (root / ".gwangjang" / "runtime") if root is not None else Path(self.store.data_dir)
+        return busmod.Bus(base / "bus")
+
+    def _bus_config(self) -> dict:
+        root = self._repo_root()
+        cfg: dict = {}
+        if root is not None:
+            from .utils import load_config
+            cfg = load_config(root).get("bus") or {}
+        return {"allowed_hosts": cfg.get("allowed_hosts") or list(busmod.DEFAULT_ALLOWED_HOSTS),
+                "history": int(cfg.get("history") or busmod.DEFAULT_HISTORY),
+                "timeout_sec": float(cfg.get("timeout_sec") or busmod.DEFAULT_TIMEOUT_SEC)}
+
+    def _method_register_peer(self, params: dict) -> dict:
+        """광장에 속하지 않은 Agent·모델 서버를 대화 상대로 등록 (누구나)."""
+        agent_id = params.get("agent_id", "anonymous")
+        peers = busmod.load_peers(self.store.data_dir)
+        try:
+            peer = busmod.register_peer(
+                peers, name=params["name"], kind=params.get("kind", "mailbox"),
+                registered_by=agent_id, allowed_hosts=self._bus_config()["allowed_hosts"],
+                description=params.get("description", ""),
+                capabilities=params.get("capabilities") or [],
+                url=params.get("url"), model=params.get("model"),
+                system_prompt=params.get("system_prompt"),
+                max_tokens=params.get("max_tokens"),
+                extra_body=params.get("extra_body"),
+            )
+        except (busmod.BusError, PydanticValidationError) as e:
+            return _err("PEER_INVALID", str(e))
+        busmod.save_peers(self.store.data_dir, peers)
+        self.log.append(actor=agent_id, action_type=LogActionType.peer_registered,
+                        target={"type": "peer", "id": peer.name},
+                        context={"kind": peer.kind, "url": peer.url, "model": peer.model})
+        return _ok(peer.model_dump(mode="json"))
+
+    def _method_list_peers(self, params: dict) -> dict:
+        bus = self._bus()
+        return _ok({"peers": [p.model_dump(mode="json")
+                              for p in busmod.load_peers(self.store.data_dir)],
+                    "threads": bus.threads()})
+
+    def _method_send_message(self, params: dict) -> dict:
+        """메시지 전송. 받는 쪽이 openai peer 면 그 모델 서버를 호출해 답까지 받는다.
+
+        대화 내용은 런타임 상태라 log.jsonl·git 에 남기지 않는다.
+        """
+        sender = params.get("agent_id", "anonymous")
+        to = params["to"]
+        text = str(params["text"])
+        thread = params.get("thread") or "--".join(sorted([sender, to]))
+        bus = self._bus()
+        peers = {p.name: p for p in busmod.load_peers(self.store.data_dir)}
+        try:
+            sent = bus.append(busmod.Message(thread=thread, sender=sender, to=to, text=text))
+        except busmod.BusError as e:
+            return _err("INVALID_INPUT", str(e))
+        result: dict[str, Any] = {"thread": thread, "sent": sent.model_dump(mode="json")}
+        peer = peers.get(to)
+        if to != busmod.BROADCAST and peer is None:
+            result["note"] = f"{to!r} 는 등록된 peer 가 아닙니다 — 받은편지함에만 남습니다."
+        if peer is not None and peer.kind == "openai":
+            cfg = self._bus_config()
+            try:
+                reply, meta = busmod.call_openai_peer(
+                    peer, bus.history(thread), timeout=cfg["timeout_sec"], limit=cfg["history"])
+            except busmod.BusError as e:
+                bus.append(busmod.Message(thread=thread, sender=to, to=sender, text="",
+                                          meta={"error": str(e)}))
+                return _err("PEER_UNAVAILABLE", str(e), thread=thread)
+            answer = bus.append(busmod.Message(thread=thread, sender=to, to=sender,
+                                               text=reply, meta=meta))
+            result["reply"] = answer.model_dump(mode="json")
+        return _ok(result)
+
+    def _method_read_messages(self, params: dict) -> dict:
+        """받은편지함 (자기 앞 + 전체 방송). thread 를 주면 그 thread 전체 이력."""
+        agent_id = params.get("agent_id", "anonymous")
+        bus = self._bus()
+        try:
+            if params.get("thread") and params.get("history"):
+                msgs = bus.history(params["thread"])
+            else:
+                msgs = bus.inbox(agent_id, unread_only=not params.get("all", False),
+                                 mark_read=params.get("mark_read", True),
+                                 thread=params.get("thread"))
+        except busmod.BusError as e:
+            return _err("INVALID_INPUT", str(e))
+        return _ok({"agent_id": agent_id, "messages": [m.model_dump(mode="json") for m in msgs]})
 
     # ---- delegation (Art.4 — core agent orchestrates a sub-agent) ----
     def _method_delegate(self, params: dict) -> dict:
