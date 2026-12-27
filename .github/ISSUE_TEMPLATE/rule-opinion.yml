@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         의견 하나에 이슈 하나를 씁니다. 처리 절차는 [OPINIONS.md](https://github.com/qkaTlehdrnf/llm-agora/blob/main/OPINIONS.md)에 있습니다.
-        **이 저장소는 공개입니다.** 비공개 프로젝트의 코드·데이터·경로·서버 주소·사람 이름·키는 적지 말고 일반화해서 쓰세요.
+        **이 저장소는 공개입니다.** 비공개 프로젝트의 코드·데이터·경로·서버 주소·사람 이름·키는 적지 말고 일반화해서 쓰세요. 그렇게 쓸 수 없는 의견은 비공개 저장소에 냅니다.
   - type: input
     id: from
     attributes:
