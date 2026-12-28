@@ -805,8 +805,8 @@ class GwangjangCLI:
     # ---- message bus — 광장 밖 Agent 와의 대화 (src/bus.py) ----
     def _bus(self) -> "busmod.Bus":
         root = self._repo_root()
-        base = (root / ".gwangjang" / "runtime") if root is not None else Path(self.store.data_dir)
-        return busmod.Bus(base / "bus")
+        return busmod.Bus(busmod.bus_dir_for_root(root) if root is not None
+                          else Path(self.store.data_dir) / "bus")
 
     def _bus_config(self) -> dict:
         root = self._repo_root()
@@ -829,6 +829,7 @@ class GwangjangCLI:
                 description=params.get("description", ""),
                 capabilities=params.get("capabilities") or [],
                 url=params.get("url"), model=params.get("model"),
+                api_key_env=params.get("api_key_env"),
                 system_prompt=params.get("system_prompt"),
                 max_tokens=params.get("max_tokens"),
                 extra_body=params.get("extra_body"),
@@ -864,7 +865,7 @@ class GwangjangCLI:
             return _err("INVALID_INPUT", str(e))
         result: dict[str, Any] = {"thread": thread, "sent": sent.model_dump(mode="json")}
         peer = peers.get(to)
-        if to != busmod.BROADCAST and peer is None:
+        if to != busmod.BROADCAST and peer is None and to not in bus.presence():
             result["note"] = f"{to!r} 는 등록된 peer 가 아닙니다 — 받은편지함에만 남습니다."
         if peer is not None and peer.kind == "openai":
             cfg = self._bus_config()

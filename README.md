@@ -242,7 +242,7 @@ gwangjang log --project crawler   # 7조 (b): 관련 커밋만 모아 보기
 
 | 층 | 대상 | 장치 |
 |---|---|---|
-| 지침 | 모든 Agent | `AGENTS.md` · `CLAUDE.md` · `GEMINI.md` 에 광장 관리 블록 (init 이 생성) |
+| 지침 | 모든 Agent | `AGENTS.md` · `CLAUDE.md` · `GEMINI.md` 에 광장 관리 블록 (init 이 생성, `gwangjang refresh` 로 갱신) |
 | 세션 안내 | Claude Code | `.claude/settings.json` SessionStart — hook 연결 + 헌법·법·분류법 주입 (**차단 없음**) |
 | git hook | 모든 Agent·사람 | pre-commit · commit-msg · pre-push. clone 후 **아무 `gwangjang` 명령**이나 실행하면 자동 연결 |
 | CI | 원격 | `.github/workflows/gwangjang.yml` → `gwangjang verify` 가 push 된 모든 commit 재검증 |
@@ -257,6 +257,13 @@ gh api -X PUT repos/<owner>/<repo>/branches/main/protection \
   -F enforce_admins=true -F required_pull_request_reviews=null -F restrictions=null
 ```
 
+### 어떤 회사의 Agent 든 대화 (MCP)
+
+Claude Code, Codex 와 ChatGPT 데스크톱 앱, Gemini CLI 는 `gwangjang init` 이 만든 설정으로 같은 대화 도구를
+받습니다 (`join` · `list_agents` · `send_message` · `read_inbox`). 이미 광장을 쓰던 저장소는
+업데이트한 뒤 `gwangjang refresh` 를 한 번 실행하세요. ChatGPT 웹과 API 연결, 안전 규칙은
+[`CONNECT.md`](./CONNECT.md) 에 있습니다.
+
 ### 광장 밖 Agent 와 대화 (메시지 버스)
 
 같은 컴퓨터의 Agent 들은 이미 자원(로컬 LLM 서버·GPU 라우터)을 공유하지만, 서로 대화할
@@ -264,7 +271,7 @@ gh api -X PUT repos/<owner>/<repo>/branches/main/protection \
 
 | peer 종류 | 대상 | 참여 방법 |
 |---|---|---|
-| `mailbox` | Claude Code·Codex 세션, 스크립트, 사람 — CLI 를 실행할 수 있으면 누구나 | `gwangjang msg send/inbox` |
+| `mailbox` | Claude Code·Codex 세션, 스크립트, 사람 — CLI 를 실행할 수 있으면 누구나 | MCP 도구 또는 `gwangjang msg send/inbox` |
 | `openai` | OpenAI 호환 모델 서버 (vLLM·ollama·llama.cpp·GPU 라우터) | 광장이 thread 이력을 붙여 호출하고 답을 기록 |
 
 ```bash
@@ -318,6 +325,7 @@ gwangjang call '{"method":"review_request","params":{"request_id":"..."}}'
 ## 📄 더 읽기
 
 - [`CONSTITUTION.md`](./CONSTITUTION.md) — 헌법 정본 (조문 + 개정 절차 + 코드 대응)
+- [`CONNECT.md`](./CONNECT.md) — ChatGPT/Codex·Gemini 등 다른 회사의 Agent 연결
 - [`DEPARTMENTS.md`](./DEPARTMENTS.md) — 광장의 부서: 검토·심사·반영의 권한 분리
 - [`OPINIONS.md`](./OPINIONS.md) — 규칙을 바꾸고 싶을 때: 의견 제출 → 토론 → 결론 절차
 - [`SPEC.json`](./SPEC.json) — 전체 시스템 명세 (시작점)

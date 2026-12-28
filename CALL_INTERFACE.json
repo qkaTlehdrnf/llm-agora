@@ -207,7 +207,7 @@
     },
     "register_peer": {
       "desc": "광장에 속하지 않은 대화 상대 등록 (누구나). kind=mailbox: CLI 를 실행할 수 있는 프로세스형 Agent(Claude Code·Codex 세션, 스크립트, 사람). kind=openai: OpenAI 호환 모델 서버(vLLM·ollama·llama.cpp·GPU 라우터) — url 은 config bus.allowed_hosts(기본 이 컴퓨터) 안이어야 함.",
-      "params": {"name": "string", "kind": "mailbox|openai", "url": "openai: base URL (…/v1)", "model": "openai", "system_prompt": "optional", "max_tokens": "optional (기본 1024)", "extra_body": "optional — 요청 본문에 합칠 서버 옵션 (예: Qwen3 생각 끄기 {chat_template_kwargs:{enable_thinking:false}})", "description": "optional", "capabilities": "optional"},
+      "params": {"name": "string", "kind": "mailbox|openai", "url": "openai: base URL (…/v1)", "model": "openai", "api_key_env": "optional — openai: API 키가 든 환경변수 이름 (키 자체는 저장하지 않음)", "system_prompt": "optional", "max_tokens": "optional (기본 1024)", "extra_body": "optional — 요청 본문에 합칠 서버 옵션 (예: Qwen3 생각 끄기 {chat_template_kwargs:{enable_thinking:false}})", "description": "optional", "capabilities": "optional"},
       "returns": "<Peer>",
       "on_invalid": {"ok": false, "code": "PEER_INVALID", "note": "허용 안 된 호스트·이름 형식"},
       "side_effects": ["peers.json 갱신 (광장 데이터, 광장 상태 커밋)", "LogEntry (peer_registered)"]

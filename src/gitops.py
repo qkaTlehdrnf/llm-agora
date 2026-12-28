@@ -112,6 +112,23 @@ def ensure_repo(path: Path | str) -> tuple[Path, bool]:
     return root, False
 
 
+def safe_to_commit(root: Path | str, paths: tuple[str, ...]) -> list[str]:
+    """광장이 고친 뒤 커밋해도 사용자 것이 딸려 가지 않는 경로. 고치기 **전에** 부른다.
+
+    이미 있는데 추적되지 않거나 수정 중인 파일은 뺀다 — MCP 설정에는 사용자의 API 키가
+    들어 있을 수 있다. .gitignore 된 경로도 뺀다.
+    """
+    root = Path(root)
+    out = []
+    for p in paths:
+        if _git(root, "check-ignore", "-q", "--", p, check=False).returncode == 0:
+            continue
+        if (root / p).exists() and _git(root, "status", "--porcelain", "--", p).stdout.strip():
+            continue
+        out.append(p)
+    return out
+
+
 def ensure_gitignore(root: Path | str) -> bool:
     """`.gitignore` 에 광장 runtime 제외 줄을 (없으면) 추가. 변경 여부 반환."""
     gi = Path(root) / ".gitignore"
