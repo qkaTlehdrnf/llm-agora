@@ -79,7 +79,7 @@
     },
     "hook": {
       "usage": "gwangjang hook {pre-commit|commit-msg} [args]",
-      "desc": "git hook 진입점 (사람이 직접 부르지 않음). hook 셸 스크립트는 PATH 의 gwangjang 우선, 없으면 설치 당시 python 으로 폴백, 둘 다 없으면 실패=커밋 차단(fail-closed)."
+      "desc": "git hook 진입점 (사람이 직접 부르지 않음). hook 셸 스크립트는 PATH 의 gwangjang 우선, 없으면 install-hooks 가 로컬 git 설정 gwangjang.python 에 적어 둔 python 으로 폴백, 둘 다 쓸 수 없으면 설치 방법을 안내하고 실패=커밋 차단(fail-closed)."
     },
     "log": {
       "usage": "gwangjang log [--project P] [--task T] [--category C] [--include-state] [--unclassified] [--json]",
@@ -100,6 +100,14 @@
     "agent-hook": {
       "usage": "gwangjang agent-hook session-start",
       "desc": "Claude Code SessionStart 진입점 (.claude/settings.json). hook 연결 + 헌법·법·분류법 안내 주입. 차단 없음 — Agentic 도구엔 규칙을 rule-based 로 강제하지 않는다(8조 (2))."
+    },
+    "peer": {
+      "usage": "gwangjang peer add <name> [--kind mailbox|openai --url --model --system --max-tokens --no-think --extra-body] | peer list",
+      "desc": "광장 밖 대화 상대 등록/조회 (register_peer / list_peers)"
+    },
+    "msg": {
+      "usage": "gwangjang msg send <to> <text> [--thread] | msg inbox [--wait 초] [--all] | msg thread --thread <t>  (--as <id> 또는 $GWANGJANG_AGENT_ID)",
+      "desc": "메시지 버스. inbox --wait 는 새 메시지를 기다리는 폴링 — 다른 Agent 와 턴을 주고받는 최소 수단."
     }
   },
 
@@ -263,5 +271,27 @@
         "direct git commit (Agentic 도구·사람)": "7조 분류 + R8 강제, 규칙·시행령·심사는 참고 경고"
       }
     }
+  },
+
+  "message_bus": {
+    "_purpose": "2026-10-18 — 광장에 속하지 않은 Agent·모델 서버와 대화 (src/bus.py). 같은 컴퓨터의 자원(로컬 LLM 서버·GPU 라우터)은 이미 공유되고 있었으나 서로 대화할 통로가 없었음.",
+    "existing_methods_surveyed": [
+      "광장 call — 1회성 CLI, Agent→광장 단방향",
+      "Claude Code 세션 메시징(SendMessage/ListAgents) — Claude 세션끼리만",
+      "MCP stdio 서버 — 도구 호출용, 세션마다 따로 실행(서버 3종 × 세션 수)",
+      "OpenAI 호환 HTTP 모델 서버(vLLM :8000, ollama :11434, ollama_router :11433 → 144 GPU 4장) — 자원 공유는 되지만 대화 상태·상대 식별 없음",
+      "파일 인계(data/lab_classifier/handoff/) — 사람이 옮기는 비동기 문서"
+    ],
+    "peers": {
+      "mailbox": "CLI 를 실행할 수 있는 모든 프로세스형 Agent",
+      "openai": "OpenAI 호환 /chat/completions 서버. 광장이 thread 이력을 붙여 호출"
+    },
+    "storage": "runtime/bus/threads/<thread>.jsonl (flock, git 미추적) + runtime/bus/cursors.json. peer 등록부만 data/peers.json (추적)",
+    "config": "config.json bus = {allowed_hosts (기본 127.0.0.1·localhost·::1), history 20, timeout_sec 180}",
+    "limits": [
+      "agent_id 자기 신고 (P4 신원 확인 전)",
+      "실시간 push 없음 — inbox --wait 폴링",
+      "openai peer 호출은 동기 1건씩 (서버 쪽 배칭·라우터에 맡김)"
+    ]
   }
 }

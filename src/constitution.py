@@ -227,12 +227,13 @@ def save_amendments(data_dir: Path | str, items: list[AmendmentProposal]) -> Non
 # Seed — the user-authored 광장 constitution
 # ---------------------------------------------------------------------------
 def seed_constitution() -> Constitution:
-    # version 5 = seed 1~6조 + 7조 (amend-d5b7f6af, 2026-09-14) + 8조 (amend-cdea7eab)
+    # version 6 = seed 1~6조 + 7조 (amend-d5b7f6af, 2026-09-14) + 8조 (amend-cdea7eab)
     # + 9조 (amend-88e70f16, 2026-10-06) + 8조 개정 (amend-d4366291, 2026-10-07: 규칙 강제는
-    # Local LLM 런타임 경로, 분류·법 변동 표시는 모두에게). data/ 는 gitignore 라 새
+    # Local LLM 런타임 경로, 분류·법 변동 표시는 모두에게)
+    # + 10조 (amend-dept-10, 2026-12-26: 부서). data/ 는 gitignore 라 새
     # 인스턴스는 여기서 시드되므로 비준 결과를 그대로 반영한다.
     return Constitution(
-        version=5,
+        version=6,
         core_agents=["gwangjang"],  # bootstrap roster; grows via roster_change amendment
         articles=[
             Article(
@@ -294,6 +295,11 @@ def seed_constitution() -> Constitution:
                 number=9,
                 text="헌법과 법(시행령·규칙)은 항상 최소한으로 관리하는 것을 지향한다.",
                 reason="법이 늘수록 모든 Agent가 알아야 할 컨텍스트가 커져 3조(최소 PROMPT)와 충돌하고, 서로 어긋나는 규칙이 생길 여지도 커진다. 법이 적을수록 지키기 쉽고 검증하기 쉽다.",
+            ),
+            Article(
+                number=10,
+                text="광장은 지속되는 업무를 맡는 부서를 둘 수 있으며, 부서의 역할과 경계는 법(8조)으로 정한다. (1) 하나의 산출물은 한 부서만 고친다. (2) 결과를 만든 부서는 그 결과의 합격을 스스로 판정하지 않는다. (3) 부서의 법은 사용자의 승인을 대신하지 않는다.",
+                reason="역할이 겹치면 같은 파일을 서로 덮어쓰고, 만든 쪽이 스스로 합격을 주면 오류가 남는다. 2026-12-01에는 승인된 PROD 변경 2건의 전제가 별도의 웹 대조에서야 틀린 것으로 드러났다. 부서마다 헌법을 고치지 않도록 원칙만 헌법에 두고 세부는 법에 맡긴다(9조).",
             ),
         ],
     )

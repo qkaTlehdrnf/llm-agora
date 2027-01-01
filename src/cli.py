@@ -10,6 +10,8 @@ DEPLOYMENT.json cli_subcommands 의 MVP 구현:
   gwangjang laws             — 8조: 시행령·규칙과 심사 상태
   gwangjang verify <rev..>   — commit 범위를 헌법·규칙으로 재검증 (pre-push·CI)
   gwangjang agent-hook <ev>  — Claude Code 등 Agent hook 진입점
+  gwangjang peer add|list    — 광장 밖 Agent·모델 서버를 대화 상대로 등록
+  gwangjang msg send|inbox|thread — 메시지 버스 (광장 밖 Agent 와 대화)
 
 광장 루트 안에서 어떤 명령이든 실행하면 git hook 연결을 자동으로 보장한다
 (clone 직후 install-hooks 를 잊어도 첫 명령에서 연결된다).
@@ -468,6 +470,108 @@ def _cmd_agent_hook(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---- message bus (src/bus.py) ----
+import os as _os  # noqa: E402
+import time as _time  # noqa: E402
+
+
+def _me(args: argparse.Namespace) -> str:
+    return args.as_ or _os.environ.get("GWANGJANG_AGENT_ID") or "anonymous"
+
+
+def _bus_call(args: argparse.Namespace, method: str, params: dict) -> dict:
+    from .call import GwangjangCLI  # lazy — 무거운 import
+
+    data_dir = _resolve_data_dir(getattr(args, "data_dir", None))
+    response = GwangjangCLI(data_dir=data_dir).call(method, params)
+    _commit_after_call(data_dir, method, params, response)
+    return response
+
+
+def _print_msgs(msgs: list[dict]) -> None:
+    for m in msgs:
+        meta = m.get("meta") or {}
+        extra = f"  ({meta['model']} {meta['latency_sec']}s)" if meta.get("latency_sec") else ""
+        if meta.get("error"):
+            extra = f"  ⚠️ {meta['error']}"
+        print(f"[{m['at'][11:19]}] {m['thread']}  {m['sender']} → {m['to']}{extra}\n  {m['text']}")
+
+
+def _peer_extra_body(args: argparse.Namespace) -> dict | None:
+    extra = json.loads(args.extra_body) if args.extra_body else {}
+    if args.no_think:  # Qwen3 등 추론 모델: 생각 과정 없이 바로 답 (vLLM chat_template_kwargs)
+        extra.setdefault("chat_template_kwargs", {})["enable_thinking"] = False
+    return extra or None
+
+
+def _cmd_peer(args: argparse.Namespace) -> int:
+    if args.action == "list":
+        r = _bus_call(args, "list_peers", {})
+        if args.json:
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+            return 0 if r.get("ok") else 1
+        for p in r["result"]["peers"]:
+            where = f"{p['url']} · {p['model']}" if p["kind"] == "openai" else "mailbox"
+            print(f"{p['name']:<20} {p['kind']:<8} {where}  {p.get('description', '')}")
+        if not r["result"]["peers"]:
+            print("(등록된 peer 없음)")
+        return 0
+    if not args.name:
+        print("❌ peer add <name> 이 필요합니다.", file=sys.stderr)
+        return 1
+    r = _bus_call(args, "register_peer", {
+        "agent_id": _me(args), "name": args.name, "kind": args.kind, "url": args.url,
+        "model": args.model, "description": args.description or "",
+        "system_prompt": args.system, "max_tokens": args.max_tokens,
+        "capabilities": args.capability or [], "extra_body": _peer_extra_body(args),
+    })
+    if not r.get("ok"):
+        print(f"❌ {r.get('error')}", file=sys.stderr)
+        return 1
+    print(f"✅ peer 등록: {args.name} ({args.kind})")
+    return 0
+
+
+def _cmd_msg(args: argparse.Namespace) -> int:
+    me = _me(args)
+    if args.action == "send":
+        if not args.to or args.text is None:
+            print("❌ msg send <to> <text>", file=sys.stderr)
+            return 1
+        r = _bus_call(args, "send_message", {"agent_id": me, "to": args.to,
+                                             "text": args.text, "thread": args.thread})
+        if args.json or not r.get("ok"):
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+            return 0 if r.get("ok") else 1
+        res = r["result"]
+        if res.get("note"):
+            print(f"ℹ️  {res['note']}", file=sys.stderr)
+        _print_msgs([res["sent"]] + ([res["reply"]] if res.get("reply") else []))
+        return 0
+    if args.action == "thread":
+        if not args.thread and not args.to:
+            print("❌ msg thread --thread <이름>", file=sys.stderr)
+            return 1
+        r = _bus_call(args, "read_messages", {"agent_id": me, "thread": args.thread or args.to,
+                                              "history": True})
+    else:  # inbox — --wait 초 동안 새 메시지를 기다린다 (대화형 폴링)
+        deadline = _time.monotonic() + (args.wait or 0)
+        while True:
+            r = _bus_call(args, "read_messages", {"agent_id": me, "all": args.all,
+                                                  "thread": args.thread})
+            if not r.get("ok") or r["result"]["messages"] or _time.monotonic() >= deadline:
+                break
+            _time.sleep(1.0)
+    if args.json or not r.get("ok"):
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0 if r.get("ok") else 1
+    msgs = r["result"]["messages"]
+    _print_msgs(msgs)
+    if not msgs:
+        print("(새 메시지 없음)", file=sys.stderr)
+    return 0
+
+
 def _cmd_log(args: argparse.Namespace) -> int:
     root = find_gwangjang_root()
     if root is None:
@@ -663,8 +767,8 @@ def _commit_after_call(data_dir: Path, method: str, params: dict,
     if gitops.repo_toplevel(root) != root.resolve():
         return
     target = next((str(params[k]) for k in
-                   ("request_id", "target_id", "amendment_id", "task_id", "project_id",
-                    "edge_id", "agent_id") if params.get(k)), "")
+                   ("request_id", "target_id", "amendment_id", "law_id", "task_id",
+                    "project_id", "edge_id", "name", "agent_id") if params.get(k)), "")
     header = f"gwangjang(gwangjang): {method}" + (f" {target}" if target else "")
     trailers = {"Gwangjang-Method": method}
     if params.get("agent_id"):
@@ -745,6 +849,36 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("agent-hook", help="Agent hook 진입점 (직접 호출용 아님)")
     sp.add_argument("event", choices=["session-start"])
     sp.set_defaults(func=_cmd_agent_hook)
+
+    sp = sub.add_parser("peer", help="광장 밖 Agent·모델 서버를 대화 상대로 등록/조회")
+    sp.add_argument("action", choices=["add", "list"])
+    sp.add_argument("name", nargs="?")
+    sp.add_argument("--kind", choices=["mailbox", "openai"], default="mailbox")
+    sp.add_argument("--url", help="openai: OpenAI 호환 base URL (예: http://127.0.0.1:8000/v1)")
+    sp.add_argument("--model", help="openai: 모델 이름")
+    sp.add_argument("--system", help="openai: system prompt")
+    sp.add_argument("--max-tokens", type=int, dest="max_tokens")
+    sp.add_argument("--no-think", action="store_true", dest="no_think",
+                    help="openai: 추론 모델의 생각 과정 끄기 (enable_thinking=false)")
+    sp.add_argument("--extra-body", dest="extra_body", help="openai: 요청 본문에 합칠 JSON")
+    sp.add_argument("--description")
+    sp.add_argument("--capability", action="append")
+    sp.add_argument("--as", dest="as_", help="내 agent id (기본 $GWANGJANG_AGENT_ID)")
+    sp.add_argument("--json", action="store_true")
+    sp.add_argument("--data-dir", default=None)
+    sp.set_defaults(func=_cmd_peer)
+
+    sp = sub.add_parser("msg", help="메시지 버스 — 광장 밖 Agent 와 대화")
+    sp.add_argument("action", choices=["send", "inbox", "thread"])
+    sp.add_argument("to", nargs="?", help="send: 받는 쪽 (peer 이름 또는 * 전체)")
+    sp.add_argument("text", nargs="?")
+    sp.add_argument("--thread")
+    sp.add_argument("--as", dest="as_", help="내 agent id (기본 $GWANGJANG_AGENT_ID)")
+    sp.add_argument("--wait", type=float, default=0, help="inbox: 새 메시지를 기다릴 초")
+    sp.add_argument("--all", action="store_true", help="inbox: 읽은 것도 포함")
+    sp.add_argument("--json", action="store_true")
+    sp.add_argument("--data-dir", default=None)
+    sp.set_defaults(func=_cmd_msg)
 
     sp = sub.add_parser("log", help="헌법 7조 (b): 분류 헤더로 관련 커밋 모아 보기")
     sp.add_argument("--project", help="이 프로젝트 커밋만")

@@ -96,6 +96,7 @@ class LogActionType(str, Enum):
     law_reviewed = "law_reviewed"
     work_committed = "work_committed"
     work_rejected = "work_rejected"
+    peer_registered = "peer_registered"
 
 
 class EdgeType(str, Enum):

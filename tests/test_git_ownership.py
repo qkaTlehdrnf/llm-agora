@@ -470,3 +470,123 @@ def test_claude_session_start_injects_law(env, repo):
     p = gj(env, repo, "agent-hook", "session-start")
     assert p.returncode == 0
     assert "8조" in p.stdout and "9조" in p.stdout and "Gwangjang-Law" in p.stdout
+
+
+def test_legacy_submodule_data_uses_superproject_clock(env, repo, tmp_path):
+    """레거시 data/ (submodule 안) 의 시행령도 바깥 저장소 commit 으로 심사 시점이 온다."""
+    from llm_agora.src.call import GwangjangCLI
+
+    sub_src = tmp_path / "sub_src"
+    sub_src.mkdir()
+    git(env, sub_src, "init", "-q", "-b", "main")
+    ident = ("-c", "user.name=dev", "-c", "user.email=dev@example.com")
+    git(env, sub_src, *ident, "commit", "-q", "--allow-empty", "-m", "sub")
+    git(env, repo, *ident, "-c", "protocol.file.allow=always",
+        "submodule", "add", "-q", str(sub_src), "agora")
+    data = repo / "agora" / "data"
+    data.mkdir()
+
+    cli = GwangjangCLI(data)
+    law = cli.call("propose_law", {"title": "t", "text": "x", "reason": "r"})["result"]
+    review = {"agent_id": "gwangjang", "law_id": law["id"], "decision": "abolish", "reason": "r"}
+    assert cli.call("review_law", review)["code"] == "LAW_INVALID"  # 아직 심사 시점 아님
+    for i in range(5):
+        git(env, repo, *ident, "commit", "-q", "--allow-empty",
+            "-m", f"chore(repo): work {i}\n\nGwangjang-Law: none")
+    assert cli.call("list_laws", {})["result"]["laws"][0]["review"]["state"] == "due"
+    assert cli.call("review_law", review)["result"]["law"]["status"] == "abolished"
+
+
+# --- hook 이식성 (이슈 #7): 추적되는 hook 에 기계 경로를 넣지 않는다 ---
+
+HOOK_FILES = ("pre-commit", "commit-msg", "pre-push")
+INSTALL_HINT = ('pip install "git+https://github.com/qkaTlehdrnf/llm-agora" '
+                "&& gwangjang install-hooks")
+
+
+def _try_commit(env, repo, name):
+    (repo / name).write_text("x\n")
+    git(env, repo, "add", name)
+    return git(env, repo, "commit", "-m", f"chore(repo): {name}\n\nGwangjang-Law: none",
+               check=False)
+
+
+def _fake_bin(path: Path, log: Path) -> Path:
+    """호출 인자를 log 에 남기고 실제 python 으로 넘기는 실행 파일."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lead = '-m llm_agora.src.cli ' if path.name == "gwangjang" else ""
+    path.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\nexec "{sys.executable}" {lead}"$@"\n')
+    path.chmod(0o755)
+    return path
+
+
+def test_hook_prefers_gwangjang_on_path(env, repo, tmp_path):
+    log, py_log = tmp_path / "gj.log", tmp_path / "py.log"
+    exe = _fake_bin(tmp_path / "bin" / "gwangjang", log)
+    git(env, repo, "config", "gwangjang.python", str(_fake_bin(tmp_path / "py" / "python", py_log)))
+    on_path = {**env, "PATH": f"{exe.parent}{os.pathsep}{env['PATH']}"}
+    p = _try_commit(on_path, repo, "a.txt")
+    assert p.returncode == 0, p.stderr
+    calls = log.read_text()
+    assert "hook pre-commit" in calls and "hook commit-msg" in calls
+    assert not py_log.exists()  # PATH 에 있으면 대체 python 은 쓰지 않는다
+
+
+def test_hook_falls_back_to_python_in_local_git_config(env, repo, tmp_path):
+    recorded = git(env, repo, "config", "--local", "gwangjang.python").stdout.strip()
+    assert recorded == sys.executable
+    log = tmp_path / "py.log"
+    # 공백이 있는 경로도 된다.
+    git(env, repo, "config", "gwangjang.python", str(_fake_bin(tmp_path / "my env" / "python", log)))
+    p = _try_commit(env, repo, "a.txt")
+    assert p.returncode == 0, p.stderr
+    assert "-m llm_agora.src.cli hook commit-msg" in log.read_text()
+    # 대체 경로에서도 규칙은 그대로 집행된다.
+    p = git(env, repo, "commit", "--allow-empty", "-m", "no header", check=False)
+    assert p.returncode != 0 and INSTALL_HINT not in p.stderr
+
+
+@pytest.mark.parametrize("state", ["unset", "deleted", "no-package"])
+def test_hook_blocks_with_install_hint_when_nothing_usable(env, repo, tmp_path, state):
+    if state == "unset":
+        git(env, repo, "config", "--unset", "gwangjang.python")
+    elif state == "deleted":
+        git(env, repo, "config", "gwangjang.python", str(tmp_path / "gone" / "python"))
+    else:  # python 은 있지만 llm_agora 가 없다
+        py = tmp_path / "python"
+        py.write_text(f'#!/bin/sh\nexec "{sys.executable}" -I -S "$@"\n')
+        py.chmod(0o755)
+        git(env, repo, "config", "gwangjang.python", str(py))
+    before = git(env, repo, "rev-parse", "HEAD").stdout
+    p = _try_commit(env, repo, "a.txt")
+    assert p.returncode != 0
+    assert INSTALL_HINT in p.stderr
+    assert git(env, repo, "rev-parse", "HEAD").stdout == before
+
+
+def test_hook_files_identical_across_pythons(env, repo, monkeypatch):
+    from llm_agora.src import gitops
+
+    def generate(python):
+        monkeypatch.setattr(sys, "executable", python)
+        gitops.install_hooks(repo)
+        assert git(env, repo, "config", "gwangjang.python").stdout.strip() == python
+        return {n: (repo / ".gwangjang/hooks" / n).read_bytes() for n in HOOK_FILES}
+
+    real = sys.executable
+    first, second = generate("/machine-a/venv/bin/python"), generate("/machine-b/bin/python3")
+    assert first == second
+    for body in first.values():
+        assert b"/machine-" not in body and real.encode() not in body
+    # 로컬 설정은 추적되지 않고, 다시 만들어도 추적 파일이 바뀌지 않는다.
+    assert git(env, repo, "status", "--porcelain", "--", ".gwangjang").stdout == ""
+
+
+def test_install_hooks_replaces_old_generated_hook(env, repo):
+    hook = repo / ".gwangjang/hooks/commit-msg"
+    current = hook.read_bytes()
+    hook.write_text('#!/bin/sh\nexec "/old/venv/bin/python" -m llm_agora.src.cli hook commit-msg "$@"\n')
+    git(env, repo, "config", "--unset", "gwangjang.python")
+    assert gj(env, repo, "install-hooks").returncode == 0
+    assert hook.read_bytes() == current
+    assert git(env, repo, "config", "gwangjang.python").stdout.strip() == sys.executable
