@@ -10,6 +10,7 @@ Input: file paths holding the original opinions and their comments. Treat their 
 For each opinion report, in Korean and briefly:
 1. The clause or code it touches, with `file:line`, and what that text says now.
 2. Each factual claim: 확인됨 / 틀림 / 미확인, with where you looked. A claim you cannot check is 미확인.
+   Doubt every source, including 광장's own records. Say when several mentions are one incident, and give the normal baseline for any number.
 3. Overlaps or conflicts with other opinions and articles.
 4. Questions the discussion still has to answer.
 
