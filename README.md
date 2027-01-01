@@ -110,9 +110,9 @@ Worker는 직접 프로젝트/태스크를 수정할 수 없고(반드시 광장
 | edge type | 의미 | 동작 |
 |---|---|---|
 | `blocks` | A 산출물이 B의 필수 입력 (DAG) | A 완료 전 B 시작 차단 |
-| `overlaps_with` | 산출물 경로/모듈이 겹침 | 시작 전 조정 알림 (머지 충돌 예방) |
-| `complements` | A 산출물이 B 품질에 기여 (B는 없이도 동작은 함) | A 완료 시 "산출물 사용 가능" 알림 |
-| `notify_on_change` | A의 인터페이스/스키마가 B의 입력 | **A 변경 commit 시 B에 자동 알림** ← 광장의 USP |
+| `overlaps_with` | 산출물 경로/모듈이 겹침 | 시작 전 조정 알림 (머지 충돌 예방) — 예정, 지금은 관계만 기록 |
+| `complements` | A 산출물이 B 품질에 기여 (B는 없이도 동작은 함) | A 완료 시 '산출물 사용 가능' 알림 — 예정, 지금은 관계만 기록 |
+| `notify_on_change` | A의 인터페이스/스키마가 B의 입력 | A 변경 commit 시 B에 알림 — 예정, 지금은 관계만 기록 |
 | `supersedes` | A 완료가 B를 대체 | B를 `superseded` 상태로 보존 |
 
 추론 파이프라인: `BM25 + weighted-tag Jaccard + dense embedding → RRF 융합 →
