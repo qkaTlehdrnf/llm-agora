@@ -441,6 +441,70 @@ def test_verify_skips_history_before_adoption(env, tmp_path):
     assert v.returncode != 0 and "R1" in v.stderr and "free-form" not in v.stderr
 
 
+def _old_repo(env, tmp_path):
+    """자유 형식 commit 2개 뒤에 광장을 init 한 저장소. (저장소, 도입 전 첫 commit) 반환."""
+    r = tmp_path / "old2"
+    (r / "app").mkdir(parents=True)
+    git(env, r, "init", "-q", "-b", "main")
+    git(env, r, "config", "user.name", "tester")
+    git(env, r, "config", "user.email", "t@example.com")
+    (r / "app" / "a.py").write_text("a\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "-m", "first free-form commit")
+    first = git(env, r, "rev-parse", "HEAD").stdout.strip()
+    (r / "app" / "b.py").write_text("b\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "-m", "second free-form commit")
+    assert gj(env, r, "init").returncode == 0
+    return r, first
+
+
+def test_verify_checks_branch_forked_before_adoption(env, tmp_path):
+    """도입 전 commit 에서 갈라졌어도, 도입 뒤에 만들어 합친 commit 은 검사한다."""
+    r, first = _old_repo(env, tmp_path)
+    git(env, r, "checkout", "-q", "-b", "side", first)
+    (r / "app" / "s.py").write_text("s\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "side branch no header")
+    git(env, r, "checkout", "-q", "main")
+    git(env, r, "merge", "-q", "--no-ff", "--no-verify", "-m", "merge side", "side")
+    v = gj(env, r, "verify", "HEAD")
+    assert v.returncode != 0 and "side branch no header" in v.stderr
+    assert "free-form" not in v.stderr
+
+
+def test_verify_checks_commits_after_config_deleted(env, tmp_path):
+    """config.json 을 지운 뒤의 commit 도 여전히 검사한다."""
+    r, _ = _old_repo(env, tmp_path)
+    git(env, r, "rm", "-q", ".gwangjang/config.json")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "chore(repo): drop config\n\nGwangjang-Law: none")
+    (r / "app" / "c.py").write_text("c\n")
+    git(env, r, "add", "app/c.py")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "after delete no header")
+    v = gj(env, r, "verify", "HEAD")
+    assert v.returncode != 0 and "after delete no header" in v.stderr
+    assert "보호 경로" in v.stderr and "free-form" not in v.stderr
+
+
+def test_verify_checks_commits_after_config_deleted_in_merge(env, tmp_path):
+    """merge commit 에서 config.json 을 지워도 그 뒤의 commit 은 검사한다."""
+    r, _ = _old_repo(env, tmp_path)
+    git(env, r, "checkout", "-q", "-b", "side")
+    (r / "app" / "m.py").write_text("m\n")
+    git(env, r, "add", ".")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "feat(repo): m\n\nGwangjang-Law: none")
+    git(env, r, "checkout", "-q", "main")
+    git(env, r, "merge", "-q", "--no-ff", "--no-commit", "side")
+    git(env, r, "rm", "-q", ".gwangjang/config.json")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "merge side and drop config")
+    (r / "app" / "c.py").write_text("c\n")
+    git(env, r, "add", "app/c.py")
+    git(env, r, "commit", "-q", "--no-verify", "-m", "after merge delete no header")
+    v = gj(env, r, "verify", "HEAD")
+    assert v.returncode != 0 and "after merge delete no header" in v.stderr
+    assert "free-form" not in v.stderr
+
+
 def test_init_writes_agent_bootstrap_and_protects_it(env, repo):
     tracked = set(git(env, repo, "ls-files").stdout.split())
     for f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json",

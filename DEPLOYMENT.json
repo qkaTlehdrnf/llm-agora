@@ -87,7 +87,7 @@
     },
     "verify": {
       "usage": "gwangjang verify [<rev-list args>]",
-      "desc": "commit 범위를 각 commit 부모 시점의 광장 상태(프로젝트·규칙)로 재검증. 보호 경로(.gwangjang/, CI workflow)는 광장 commit(작성자 gwangjang + gwangjang 범주)만 변경 가능. pre-push hook 과 CI 가 사용."
+      "desc": "commit 범위를 각 commit 부모 시점의 광장 상태(프로젝트·규칙)로 재검증. 보호 경로(.gwangjang/, CI workflow)는 광장 commit(작성자 gwangjang + gwangjang 범주)만 변경 가능. 광장을 도입한 commit(.gwangjang/config.json 을 추가한 commit, 여럿이면 그 모두)의 조상은 헌법이 없던 이력이라 분류·법 변동 표시 검사에서 뺀다(보호 경로 검사는 그대로). pre-push hook 과 CI 가 사용."
     },
     "constitution": {
       "usage": "gwangjang constitution",
