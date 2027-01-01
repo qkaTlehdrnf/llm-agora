@@ -79,7 +79,7 @@
     },
     "hook": {
       "usage": "gwangjang hook {pre-commit|commit-msg} [args]",
-      "desc": "git hook 진입점 (사람이 직접 부르지 않음). hook 셸 스크립트는 PATH 의 gwangjang 우선, 없으면 설치 당시 python 으로 폴백, 둘 다 없으면 실패=커밋 차단(fail-closed)."
+      "desc": "git hook 진입점 (사람이 직접 부르지 않음). hook 셸 스크립트는 PATH 의 gwangjang 우선, 없으면 install-hooks 가 로컬 git 설정 gwangjang.python 에 적어 둔 python 으로 폴백, 둘 다 쓸 수 없으면 설치 방법을 안내하고 실패=커밋 차단(fail-closed)."
     },
     "log": {
       "usage": "gwangjang log [--project P] [--task T] [--category C] [--include-state] [--unclassified] [--json]",
