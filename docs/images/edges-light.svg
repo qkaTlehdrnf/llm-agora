@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 196" width="960" height="196" role="img" font-family="-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif"><title>Five kinds of link between tasks: blocks, overlaps_with, complements, notify_on_change, supersedes</title><style></style><defs><marker id="h1d2b33" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d2b33"/></marker><marker id="h52636d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52636d"/></marker><marker id="h1f7a68" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a68"/></marker><marker id="hb5402c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b5402c"/></marker></defs>
+<rect x="2" y="2" width="180" height="192" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<g ><rect x="18" y="34" width="46" height="46" rx="7" fill="#2763a5" stroke="#2763a5" stroke-width="1.5" /><text x="41" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">A</text></g>
+<g ><rect x="120" y="34" width="46" height="46" rx="7" fill="#c98412" stroke="#c98412" stroke-width="1.5" /><text x="143" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">B</text></g>
+<path d="M68 57H114" fill="none" stroke="#1d2b33" stroke-width="2.5" marker-end="url(#h1d2b33)" />
+<path d="M89 42V72" fill="none" stroke="#b5402c" stroke-width="4"  />
+<text x="92" y="120" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2b33">blocks</text>
+<text x="92" y="148" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">B cannot start</text>
+<text x="92" y="172" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">until A is done</text>
+<rect x="196" y="2" width="180" height="192" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<rect x="240" y="30" width="60" height="54" rx="7" fill="#2763a5" stroke="#2763a5" stroke-width="1.5" fill-opacity=".75"/>
+<rect x="272" y="30" width="60" height="54" rx="7" fill="#c98412" stroke="#c98412" stroke-width="1.5" fill-opacity=".75"/>
+<text x="256" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">A</text>
+<text x="316" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">B</text>
+<text x="286" y="120" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2b33">overlaps_with</text>
+<text x="286" y="148" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">both touch the</text>
+<text x="286" y="172" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">same output</text>
+<rect x="390" y="2" width="180" height="192" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<g ><rect x="406" y="34" width="46" height="46" rx="7" fill="#2763a5" stroke="#2763a5" stroke-width="1.5" /><text x="429" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">A</text></g>
+<g ><rect x="508" y="34" width="46" height="46" rx="7" fill="#c98412" stroke="#c98412" stroke-width="1.5" /><text x="531" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">B</text></g>
+<path d="M456 57H502" fill="none" stroke="#1d2b33" stroke-width="2.5" marker-end="url(#h1d2b33)" stroke-dasharray="6 5"/>
+<text x="480" y="120" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2b33">complements</text>
+<text x="480" y="148" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">B works alone,</text>
+<text x="480" y="172" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">better with A</text>
+<rect x="584" y="2" width="180" height="192" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<g ><rect x="600" y="34" width="46" height="46" rx="7" fill="#2763a5" stroke="#2763a5" stroke-width="1.5" /><text x="623" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">A</text></g>
+<g ><rect x="702" y="34" width="46" height="46" rx="7" fill="#c98412" stroke="#c98412" stroke-width="1.5" /><text x="725" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">B</text></g>
+<path d="M650 57q6 -14 12 0t12 0t12 0t12 0" fill="none" stroke="#1d2b33" stroke-width="2.5"  />
+<text x="674" y="120" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2b33">notify_on_change</text>
+<text x="674" y="148" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">B relies on</text>
+<text x="674" y="172" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">A's interface</text>
+<rect x="778" y="2" width="180" height="192" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<g ><rect x="794" y="34" width="46" height="46" rx="7" fill="#2763a5" stroke="#2763a5" stroke-width="1.5" /><text x="817" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">A</text></g>
+<g opacity=".35"><rect x="896" y="34" width="46" height="46" rx="7" fill="#c98412" stroke="#c98412" stroke-width="1.5" /><text x="919" y="64" font-size="21" font-weight="700" text-anchor="middle" fill="#ffffff">B</text></g>
+<path d="M844 57H890" fill="none" stroke="#1d2b33" stroke-width="2.5" marker-end="url(#h1d2b33)" />
+<path d="M898 78L940 36" fill="none" stroke="#1d2b33" stroke-width="3"  />
+<text x="868" y="120" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2b33">supersedes</text>
+<text x="868" y="148" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">A, once done,</text>
+<text x="868" y="172" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">replaces B</text>
+</svg>
