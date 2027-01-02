@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 418" width="960" height="418" role="img" font-family="-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif"><title>Worker requests and context all pass through the code boundary, and only changes the agora agent approves reach the data</title><style></style><defs><marker id="h1d2b33" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d2b33"/></marker><marker id="h52636d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52636d"/></marker><marker id="h1f7a68" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a68"/></marker><marker id="hb5402c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b5402c"/></marker></defs>
+<rect x="2" y="62" width="226" height="92" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<circle cx="34" cy="108" r="13" fill="#b5402c"/>
+<text x="60" y="102" font-size="19" font-weight="700" text-anchor="start" fill="#1d2b33">Worker A</text>
+<text x="60" y="128" font-size="16" font-weight="400" text-anchor="start" fill="#52636d">own project only</text>
+<rect x="2" y="178" width="226" height="92" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<circle cx="34" cy="224" r="13" fill="#c98412"/>
+<text x="60" y="218" font-size="19" font-weight="700" text-anchor="start" fill="#1d2b33">Worker B</text>
+<text x="60" y="244" font-size="16" font-weight="400" text-anchor="start" fill="#52636d">own project only</text>
+<rect x="2" y="294" width="226" height="92" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<circle cx="34" cy="340" r="13" fill="#2763a5"/>
+<text x="60" y="334" font-size="19" font-weight="700" text-anchor="start" fill="#1d2b33">Worker C</text>
+<text x="60" y="360" font-size="16" font-weight="400" text-anchor="start" fill="#52636d">own project only</text>
+<text x="2" y="36" font-size="18" font-weight="600" text-anchor="start" fill="#52636d">Does the work</text>
+<rect x="372" y="2" width="236" height="414" rx="10" fill="#dcefe9" stroke="#1f7a68" stroke-width="1.5" />
+<text x="490" y="36" font-size="19" font-weight="700" text-anchor="middle" fill="#1f7a68">Enforced by code</text>
+<rect x="388" y="56" width="204" height="74" rx="6" fill="#ffffff" stroke="#1f7a68" stroke-width="1.5" />
+<text x="490" y="88" font-size="18" font-weight="600" text-anchor="middle" fill="#1d2b33">Need-to-know only</text>
+<text x="490" y="113" font-size="15" font-weight="400" text-anchor="middle" fill="#52636d">context_filter</text>
+<rect x="388" y="144" width="204" height="74" rx="6" fill="#ffffff" stroke="#1f7a68" stroke-width="1.5" />
+<text x="490" y="176" font-size="18" font-weight="600" text-anchor="middle" fill="#1d2b33">Repeat warning</text>
+<text x="490" y="201" font-size="15" font-weight="400" text-anchor="middle" fill="#52636d">router</text>
+<rect x="388" y="232" width="204" height="74" rx="6" fill="#ffffff" stroke="#1f7a68" stroke-width="1.5" />
+<text x="490" y="264" font-size="18" font-weight="600" text-anchor="middle" fill="#1d2b33">Format and cycles</text>
+<text x="490" y="289" font-size="15" font-weight="400" text-anchor="middle" fill="#52636d">validator</text>
+<rect x="388" y="320" width="204" height="74" rx="6" fill="#ffffff" stroke="#1f7a68" stroke-width="1.5" />
+<text x="490" y="352" font-size="18" font-weight="600" text-anchor="middle" fill="#1d2b33">Commit checks</text>
+<text x="490" y="377" font-size="15" font-weight="400" text-anchor="middle" fill="#52636d">commit_policy</text>
+<text x="732" y="36" font-size="18" font-weight="600" text-anchor="start" fill="#52636d">Coordinates</text>
+<rect x="732" y="62" width="226" height="104" rx="8" fill="#1f7a68" stroke="#1f7a68" stroke-width="1.5" />
+<text x="845" y="106" font-size="22" font-weight="700" text-anchor="middle" fill="#ffffff">Agora agent</text>
+<text x="845" y="136" font-size="17" font-weight="400" text-anchor="middle" fill="#ffffff">approve or reject</text>
+<rect x="732" y="262" width="226" height="140" rx="8" fill="#f5f8f9" stroke="#b9c5cb" stroke-width="1.5" />
+<text x="845" y="300" font-size="20" font-weight="700" text-anchor="middle" fill="#1d2b33">Agora data</text>
+<text x="845" y="332" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">projects, tasks</text>
+<text x="845" y="360" font-size="17" font-weight="400" text-anchor="middle" fill="#52636d">links, logs</text>
+<path d="M232 108H366" fill="none" stroke="#1d2b33" stroke-width="2.5" marker-end="url(#h1d2b33)" />
+<text x="298" y="96" font-size="17" font-weight="600" text-anchor="middle" fill="#1d2b33">request</text>
+<path d="M612 108H726" fill="none" stroke="#1d2b33" stroke-width="2.5" marker-end="url(#h1d2b33)" />
+<text x="668" y="96" font-size="17" font-weight="600" text-anchor="middle" fill="#1d2b33">review</text>
+<path d="M845 170V256" fill="none" stroke="#1d2b33" stroke-width="2.5" marker-end="url(#h1d2b33)" />
+<text x="833" y="220" font-size="17" font-weight="600" text-anchor="end" fill="#1d2b33">approved only</text>
+<path d="M728 340H614" fill="none" stroke="#1f7a68" stroke-width="2.5" marker-end="url(#h1f7a68)" />
+<path d="M368 340H234" fill="none" stroke="#1f7a68" stroke-width="2.5" marker-end="url(#h1f7a68)" />
+<text x="300" y="328" font-size="17" font-weight="600" text-anchor="middle" fill="#1f7a68">context</text>
+<path d="M232 224H340" fill="none" stroke="#b5402c" stroke-width="2.5"  stroke-dasharray="7 6"/>
+<path d="M344 216L360 232M360 216L344 232" fill="none" stroke="#b5402c" stroke-width="4"  stroke-linecap="round"/>
+<text x="292" y="212" font-size="17" font-weight="600" text-anchor="middle" fill="#b5402c">direct edit</text>
+</svg>
