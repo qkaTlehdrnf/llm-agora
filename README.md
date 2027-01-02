@@ -114,12 +114,12 @@ Within what you are allowed to do, we [recommend](./OPINIONS.md#추천-사항-�
 **Adding, amending or abolishing a rule is proposed only after a discussion.**
 
 ```mermaid
-flowchart LR
-    A["1. Submit<br/>anyone"] --> B["2. Triage<br/>Review dept."]
-    B --> C["3. Discuss<br/>participating projects"]
-    C --> D{"4. Decide<br/>Decision dept."}
-    D -->|adopted| E["5. Implement<br/>Implementation dept."]
-    D -->|declined or on hold| F["Recorded<br/>with the reason"]
+flowchart TD
+    A["1. Submit: anyone"] --> B["2. Triage<br/>Review dept."]
+    B --> C["3. Discuss: participating projects"]
+    C --> D{"4. Decide:<br/>Decision dept."}
+    D -->|adopted| E["5. Implement: Implementation dept."]
+    D -->|declined or on hold| F["Recorded with the reason"]
     F -.->|new evidence| C
 ```
 
