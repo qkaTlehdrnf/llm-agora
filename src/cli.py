@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -276,6 +277,29 @@ def _read_tree_json(root: Path, rev: str, rel: str, default):
     return json.loads(proc.stdout)
 
 
+def _pre_adoption_shas(root: Path, commits: list) -> set[str]:
+    """광장을 도입하기 전의 commit (검사 대상 branch 끝에서 본 이력 기준).
+
+    도입한 commit = `.gwangjang/config.json` 을 추가한 commit. 여럿이면 그 모두의 조상만 돌려준다.
+    찾지 못하면 빈 집합 — 아무것도 건너뛰지 않는다. 도입 전 commit 에서 갈라져 도입 뒤에 만든
+    commit, config.json 을 지운 뒤의 commit 은 도입 commit 의 조상이 아니므로 여기 들지 않는다.
+    """
+    if not commits:
+        return set()
+    tips = "\n".join(c.sha for c in commits) + "\n"
+    proc = subprocess.run(
+        ["git", "-C", str(root), "log", "--diff-filter=A", "--format=%H", "--stdin",
+         "--", f"{MARKER_DIR}/config.json"],
+        input=tips, capture_output=True, text=True)
+    adopters = proc.stdout.split() if proc.returncode == 0 else []
+    common: set[str] | None = None
+    for a in adopters:
+        anc = gitops._git(root, "rev-list", f"{a}^@", check=False)
+        shas = set(anc.stdout.split()) if anc.returncode == 0 else set()
+        common = shas if common is None else common & shas
+    return common or set()
+
+
 def _verify(root: Path, commits: list) -> list[str]:
     """commit 들을 각자 부모 시점의 광장 상태(프로젝트·규칙)로 재검증.
 
@@ -287,6 +311,7 @@ def _verify(root: Path, commits: list) -> list[str]:
     problems: list[str] = []
     # 같은 push 안에서 먼저 발의된 법을 뒤 commit 이 참조할 수 있도록 HEAD 의 id 도 인정.
     head_ids = _known_law_ids(data_dir_for_root(root))
+    pre_adoption = _pre_adoption_shas(root, commits)
     for c in commits:
         if c.is_merge:
             continue
@@ -303,6 +328,10 @@ def _verify(root: Path, commits: list) -> list[str]:
         def at(name, default):
             return _read_tree_json(root, parent, f"{rel}/{name}", default) if has_parent else default
         cfg = _read_tree_json(root, parent, f"{MARKER_DIR}/config.json", {}) if has_parent else {}
+        if c.sha in pre_adoption:
+            # 광장을 도입한 commit 의 조상 = 헌법이 없던 시절의 이력. 지킬 규칙이 없었으므로 검사하지 않는다.
+            # (새 branch 를 처음 push 하면 CI 가 `verify HEAD` 로 전체 이력을 본다.)
+            continue
         errs = commit_policy.check_commit(
             c.message,
             policy=cfg.get("commit_policy") or commit_policy.default_policy(),
